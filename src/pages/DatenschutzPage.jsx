@@ -17,7 +17,7 @@ export default function DatenschutzPage() {
 
       <main className="max-w-3xl mx-auto px-4 py-16">
         <h1 className="text-4xl font-bold text-gray-900 mb-2">Datenschutzerklärung</h1>
-        <p className="text-gray-400 text-sm mb-12">Stand: Juni 2026</p>
+        <p className="text-gray-400 text-sm mb-12">Stand: Dezember 2026</p>
 
         <div className="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 
@@ -39,14 +39,14 @@ export default function DatenschutzPage() {
             </p>
             <ul className="mt-3 list-disc pl-5 space-y-2 text-sm">
               <li>
-                <strong>Clientseitig (nur im Browser):</strong> Die Plan-Generierung, Nachrichtenerstellung, Kartenansicht
-                und der CSV-Import werden ausschließlich lokal in Ihrem Browser verarbeitet. Diese Daten verlassen
-                Ihren Browser nicht und werden nach dem Schließen des Tabs gelöscht.
+                <strong>In Ihrem Browser:</strong> Plan, Nachrichten und CSV-Import werden in Ihrem Browser verarbeitet und
+                nach dem Schließen des Tabs gelöscht. Für Adresssuche, Karten und Routen werden dabei Adressen oder
+                Koordinaten an externe Dienste übertragen (siehe Abschnitt 6).
               </li>
               <li>
                 <strong>Serverseitig (Supabase):</strong> Wenn Sie die Umfrage-Funktion nutzen, werden Anmeldedaten
                 von Teilnehmern (Namen, Adressen, E-Mail-Adressen, Telefonnummern, Ernährungsangaben) in einer
-                Datenbank bei Supabase gespeichert (siehe Abschnitt 6).
+                Datenbank bei Supabase gespeichert (siehe Abschnitt 5).
               </li>
             </ul>
           </section>
@@ -92,7 +92,7 @@ export default function DatenschutzPage() {
             </p>
             <ul className="mt-3 list-disc pl-5 space-y-1 text-sm">
               <li>Namen der Teilnehmer</li>
-              <li>E-Mail-Adresse(n) (bis zu zwei pro Gruppe)</li>
+              <li>E-Mail-Adresse(n) (bis zu drei pro Gruppe)</li>
               <li>Telefonnummer(n)</li>
               <li>Wohnadresse (Straße, Hausnummer, PLZ, Ort, Klingelschild)</li>
               <li>Ernährungsweise und Allergien</li>
@@ -120,24 +120,21 @@ export default function DatenschutzPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-3">6. Externer Dienst: OpenStreetMap / Nominatim (Geocoding)</h2>
-            <p>
-              Wenn Sie im Generator-Tool den Tab „Karte" öffnen, werden die Gastgeber-Adressen aus
-              Ihrem Dinner-Plan zur Umwandlung in geografische Koordinaten (Geocoding) an den
-              Nominatim-Dienst der <strong>OpenStreetMap Foundation</strong> (St John's Innovation
-              Centre, Cowley Road, Cambridge, CB4 0WS, UK) übermittelt.
+            <h2 className="text-xl font-bold text-gray-900 mb-3">6. Externe Dienste für Adressen, Karten und Routen</h2>
+            <p>Beim Erstellen und Ansehen eines Dinner-Plans sendet Ihr Browser Daten direkt an diese Dienste. Dabei wird auch Ihre IP-Adresse übertragen:</p>
+            <ul className="mt-3 list-disc pl-5 space-y-2 text-sm">
+              <li><strong>Nominatim</strong> (nominatim.openstreetmap.org, OpenStreetMap Foundation): Beim Klick auf „Dinner-Plan erstellen“ werden die Adressen aller Teams und des Nachspeise-Orts übertragen, um ihre Koordinaten zu ermitteln.</li>
+              <li><strong>OpenStreetMap-Karten</strong> (tile.openstreetmap.org): Beim Anzeigen einer Karte wird der sichtbare Kartenausschnitt abgerufen.</li>
+              <li><strong>OSRM</strong> (router.project-osrm.org): Beim Öffnen der Routen werden die Koordinaten der Stationen jedes Teams übertragen.</li>
+              <li><strong>BVG-Auskunft</strong> (v6.bvg.transport.rest, ein unabhängig betriebener Zugang zur Fahrplanauskunft): Nur wenn Sie bei den Routen „Öffis“ auswählen, werden Koordinaten der Stationen sowie Datum und Uhrzeit übertragen.</li>
+            </ul>
+            <p className="mt-3">
+              Namen, Telefonnummern und E-Mail-Adressen werden an diese Dienste nicht übertragen. Informationen zu
+              OpenStreetMap finden Sie in der{' '}
+              <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>Datenschutzrichtlinie der OpenStreetMap Foundation</a>.
             </p>
             <p className="mt-2">
-              Dabei wird jede Adresse als einzelne HTTPS-Anfrage an
-              {' '}<code className="bg-gray-100 px-1 rounded text-sm">nominatim.openstreetmap.org</code> gesendet.
-              Nominatim speichert Anfragen gemäß seiner eigenen
-              {' '}<a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>Datenschutzrichtlinie</a> ggf.
-              temporär in Logfiles. <strong>Bitte laden Sie die Karte nur, wenn Sie damit einverstanden
-              sind, dass die enthaltenen Adressen an Nominatim übertragen werden.</strong>
-            </p>
-            <p className="mt-2">
-              Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO (Einwilligung durch
-              bewusste Nutzung der Karten-Funktion).
+              Ein geteilter Kartenlink enthält die Koordinaten der Gastgeber-Orte, aber keine Namen oder Adressen.
             </p>
           </section>
 

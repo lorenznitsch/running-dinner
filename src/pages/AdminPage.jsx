@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { joinNames } from '../utils/algorithm'
 
 const ACCENT = '#1D9E75'
 
 function exportCsv(responses, eventName) {
-  const header = ['Namen', 'Gruppengröße', 'E-Mail', 'Ernährung', 'Allergien', 'Adresse 1', 'Klingelschild 1', 'Adresse 2', 'Klingelschild 2', 'Telefon 1', 'Telefon 2', 'Hinweise', 'Name Gast 3', 'Handynummer Gast 3', 'E-Mail Gast 3']
+  const header = ['Namen', 'Gruppengröße', 'E-Mail', 'E-Mail 2', 'Ernährung', 'Allergien', 'Adresse 1', 'Klingelschild 1', 'Adresse 2', 'Klingelschild 2', 'Telefon 1', 'Telefon 2', 'Hinweise', 'Name Gast 3', 'Handynummer Gast 3', 'E-Mail Gast 3']
   const rows = responses.map(r => {
     const addr1 = r.street1
       ? `${r.street1} ${r.housenumber1 || ''}, ${r.zip1 || ''} ${r.city1 || ''}`.trim()
@@ -14,7 +15,7 @@ function exportCsv(responses, eventName) {
       ? `${r.street2} ${r.housenumber2 || ''}, ${r.zip2 || ''} ${r.city2 || ''}`.trim()
       : ''
     return [
-      r.names, r.group_size || 2, r.email || '', r.diet, r.allergies || '',
+      r.names, r.group_size || 2, r.email || '', r.email2 || '', r.diet, r.allergies || '',
       addr1, r.doorbell1 || r.doorbell || '',
       addr2, r.doorbell2 || '',
       r.phone1 || r.phone || '', r.phone2 || '', r.notes || '',
@@ -54,12 +55,22 @@ export default function AdminPage() {
       // Fetch survey meta
       const { data: surveyData, error: surveyError } = await supabase
         .from('surveys')
-        .select('id, event_name, created_at')
+        .select('id, event_name, event_date, time_starter, created_at')
         .eq('id', surveyId)
         .maybeSingle()
 
       if (surveyError || !surveyData) { setAccessError('Umfrage nicht gefunden.'); return }
       setSurvey(surveyData)
+
+      // Token prüfen: Ein falscher Token liefert sonst nur eine leere Liste.
+      // Fehlt die Funktion in der Datenbank (Migration 004), geht es ohne Prüfung weiter.
+      const { data: isAdmin, error: checkError } = await supabase
+        .rpc('is_survey_admin', { sid: surveyId })
+        .setHeader('x-admin-token', adminToken)
+      if (!checkError && isAdmin === false) {
+        setAccessError('Der Admin-Link ist ungültig. Prüfe, ob du ihn vollständig kopiert hast.')
+        return
+      }
 
       // Fetch responses using admin token header
       const { data: resData, error: resError } = await supabase
@@ -70,8 +81,7 @@ export default function AdminPage() {
         .setHeader('x-admin-token', adminToken)
 
       if (resError) {
-        // RLS block → wrong token
-        setAccessError('Kein Zugriff – ungültiger Admin-Token.')
+        setAccessError('Die Anmeldungen konnten nicht geladen werden. Bitte versuche es später noch einmal.')
         return
       }
       setResponses(resData || [])
@@ -89,9 +99,8 @@ export default function AdminPage() {
     // Convert responses to team format expected by ToolPage
     const teams = responses.map((r, i) => ({
       id: i + 1,
-      names: r.names,
+      names: joinNames(r.names, r.group_size === 3 ? r.name3 : ''),
       groupSize: r.group_size || 2,
-      name3: r.name3 || '',
       phone3: r.phone3 || '',
       email3: r.email3 || '',
       email: r.email || '',
@@ -99,12 +108,19 @@ export default function AdminPage() {
       diet: r.diet || 'omnivor',
       allergies: r.allergies || '',
       address: r.address || '',
+      address2: r.address2 || '',
+      notes: r.notes || '',
       doorbell: r.doorbell || '',
       phone: r.phone || '',
       phone1: r.phone1 || r.phone || '',
       phone2: r.phone2 || '',
     }))
-    navigate('/tool', { state: { teams } })
+    // Datum und Uhrzeit aus der Umfrage übernehmen
+    const config = {}
+    if (survey?.event_date) config.date = survey.event_date
+    const time = survey?.time_starter?.match(/(\d{1,2})[:.](\d{2})/)
+    if (time) config.timeStarter = `${time[1].padStart(2, '0')}:${time[2]}`
+    navigate('/tool', { state: { teams, config } })
   }
 
   // ── Error / Loading ──────────────────────────────────────────────────────────
@@ -267,13 +283,13 @@ export default function AdminPage() {
                     const addr2 = r.street2
                       ? `${r.street2} ${r.housenumber2 || ''}, ${r.zip2 || ''} ${r.city2 || ''}`.trim()
                       : null
-                    const phones = [r.phone1 || r.phone, r.phone2].filter(Boolean).join(' / ')
+                    const phones = [r.phone1 || r.phone, r.phone2, r.phone3].filter(Boolean).join(' / ')
                     const doorbells = [r.doorbell1 || r.doorbell, r.doorbell2].filter(Boolean).join(' / ')
 
                     return (
                       <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-4 py-3 text-gray-400 text-xs">{i + 1}</td>
-                        <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{r.names}</td>
+                        <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{joinNames(r.names, r.group_size === 3 ? r.name3 : '')}</td>
                         <td className="px-4 py-3 text-blue-600 text-xs whitespace-nowrap">
                           {r.email
                             ? <><a href={`mailto:${r.email}`} className="underline hover:text-blue-800">{r.email}</a>
