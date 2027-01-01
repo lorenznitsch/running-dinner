@@ -3,6 +3,7 @@ import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { clearDraft, loadDraft } from '../lib/draft'
 import { joinNames } from '../utils/algorithm'
+import LegalLinks from '../components/LegalLinks'
 
 const ACCENT = '#1D9E75'
 
@@ -395,6 +396,7 @@ export default function AdminPage() {
 
         <DeleteSurvey surveyId={surveyId} adminToken={adminToken} count={responses.length} onDeleted={() => setDeleted(true)} />
       </div>
+      <LegalLinks className="pb-8 px-4" />
     </div>
   )
 }

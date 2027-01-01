@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import LegalLinks from '../components/LegalLinks'
 
 const ACCENT = '#1D9E75'
 const MARKER_COLORS = { starter: '#3b82f6', main: '#8b5cf6', dessert: '#f97316', shared: '#1D9E75' }
@@ -85,6 +86,7 @@ export default function MapPage() {
           </div>
         )}
       </div>
+      <LegalLinks className="pb-8 px-4" />
     </div>
   )
 }

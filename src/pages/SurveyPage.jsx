@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import LegalLinks from '../components/LegalLinks'
 
 const ACCENT = '#1D9E75'
 
@@ -634,6 +635,7 @@ export default function SurveyPage() {
           </form>
         </div>
       </div>
+      <LegalLinks lang={lang} className="pb-8 px-4" />
     </div>
   )
 }

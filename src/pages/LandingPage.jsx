@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Footer from '../components/Footer'
 import { useState, useEffect, useRef } from 'react'
 import CreateSurveyModal from '../components/CreateSurveyModal'
 import StartButton from '../components/StartButton'
@@ -376,25 +377,6 @@ function FAQ() {
         </div>
       </div>
     </section>
-  )
-}
-
-function Footer() {
-  return (
-    <footer className="bg-gray-900 text-gray-400 py-12 px-4">
-      <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-2 font-bold text-white">
-          <span>🍽️</span>
-          <span>Running Dinner Generator</span>
-        </div>
-        <div className="flex gap-6 text-sm flex-wrap justify-center">
-          <Link to="/fuer-gaeste" className="hover:text-white transition-colors">Für Gäste</Link>
-          <Link to="/datenschutz" className="hover:text-white transition-colors">Datenschutz</Link>
-          <a href="https://github.com/lorenznitsch/running-dinner" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub</a>
-          <a href="mailto:lorenz_nitsch@hotmail.de" className="hover:text-white transition-colors">Kontakt</a>
-        </div>
-      </div>
-    </footer>
   )
 }
 

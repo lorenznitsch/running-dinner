@@ -11,6 +11,7 @@ import html2canvas from 'html2canvas'
 import { Document, Packer, Paragraph, TextRun, PageBreak, HeadingLevel } from 'docx'
 import { saveAs } from 'file-saver'
 import JSZip from 'jszip'
+import LegalLinks from '../components/LegalLinks'
 
 // ─── ICS Calendar helper ──────────────────────────────────────────────────────
 function toIcsDate(dateStr, timeStr) {
@@ -2092,6 +2093,7 @@ export default function ToolPage() {
         </div>
         </>)}
       </div>
+      <LegalLinks className="pb-8 px-4" />
     </div>
   )
 }
