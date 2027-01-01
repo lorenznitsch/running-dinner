@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
+import Faq from '../components/Faq'
 import Footer from '../components/Footer'
-import { useState } from 'react'
 import StartButton from '../components/StartButton'
 import CourseTables from '../components/CourseTables'
 import Steps from '../components/Steps'
@@ -41,62 +41,87 @@ function StepByStep() {
   )
 }
 
-function GuestFAQ() {
-  const faqs = [
-    {
-      q: 'Werde ich im Vorhinein wissen, welche Personen ich treffe?',
-      a: 'Nein – und das ist der Spaß daran! Die Gäste-Zusammensetzung pro Gang bleibt bis zum Abend selbst eine Überraschung. Im Dinner-Plan steht nur, wo ihr hingehen sollt. Wer sonst noch an dem Tisch sein wird, erfahrt ihr erst, wenn ihr klingelt.',
-    },
-    {
-      q: 'Werde ich im Vorhinein wissen, wo ich genau hin muss?',
-      a: 'Ja. Ihr erhaltet vor dem Abend euren persönlichen Dinner-Plan mit den genauen Adressen für jeden Gang – inklusive Klingelschild und Uhrzeit. So könnt ihr euch entspannt auf den Weg machen.',
-    },
-    {
-      q: 'Für wie viele Personen muss ich einen Gang vorbereiten?',
-      a: 'Meist für etwa 6 Personen, euch selbst eingeschlossen. Die genaue Zahl steht in eurem persönlichen Dinner-Plan. Plant also großzügig – ein guter Richtwert sind ca. 20–30 % mehr als ihr denkt.',
-    },
-    {
-      q: 'Kann ich mir aussuchen, welchen Gang ich vorbereiten möchte?',
-      a: 'In der Regel nicht – der Gang wird zugelost. So ist die Verteilung fair und der Abend überraschend. Könnt ihr einen Gang nicht kochen, zum Beispiel ohne Backofen, wählt ihr ihn in der Anmeldung ab. Das wird nach Möglichkeit berücksichtigt.',
-    },
-  ]
-
-  const [open, setOpen] = useState(null)
-
-  return (
-    <section className="py-14 md:py-20 px-4 bg-white">
-      <div className="max-w-3xl mx-auto">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">Häufige Fragen von Gästen</h2>
-        </div>
-        <div className="space-y-3">
-          {faqs.map((faq, i) => (
-            <div key={i} className="border border-gray-200 rounded-xl overflow-hidden">
-              <button
-                onClick={() => setOpen(open === i ? null : i)}
-                className="w-full flex items-center justify-between px-6 py-5 text-left font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
-              >
-                <span>{faq.q}</span>
-                <span
-                  className="text-xl text-accent transition-transform duration-200 flex-shrink-0 ml-4"
-                  style={{ transform: open === i ? 'rotate(45deg)' : 'rotate(0deg)' }}
-                >
-                  +
-                </span>
-              </button>
-              {open === i && (
-                <div
-                  className="px-6 pb-5 text-gray-500 leading-relaxed border-t border-gray-100 pt-4"
-                  dangerouslySetInnerHTML={{ __html: faq.a }}
-                />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
+const FAQS = [
+  {
+    title: 'Anmeldung',
+    items: [
+      {
+        q: 'Kann ich mich auch alleine anmelden?',
+        a: 'Nein, ein Team besteht aus zwei oder drei Personen. Hast du noch niemanden, frag die Person, die dich eingeladen hat. Vielleicht sucht noch jemand.',
+      },
+      {
+        q: 'Unsere Wohnung ist klein. Können wir trotzdem mitmachen?',
+        a: 'Ja. Ihr braucht nur Platz für etwa 6 Personen, und die müssen nicht an einem richtigen Esstisch sitzen. Geht es bei euch gar nicht, könnt ihr auch bei Freunden kochen. Tragt dann deren Adresse und Klingelschild in die Anmeldung ein.',
+      },
+      {
+        q: 'Kann ich mir aussuchen, welchen Gang ich vorbereiten möchte?',
+        a: 'In der Regel nicht, der Gang wird zugeteilt. Könnt ihr einen Gang nicht kochen, zum Beispiel ohne Backofen, wählt ihr ihn in der Anmeldung ab. Das wird nach Möglichkeit berücksichtigt.',
+      },
+      {
+        q: 'Was kostet die Teilnahme?',
+        a: 'Die Anmeldung über diese Website ist kostenlos. Üblicherweise zahlt jedes Team die Zutaten für den Gang, den es kocht.',
+      },
+      {
+        q: 'Was ist, wenn wir etwas ändern oder absagen müssen?',
+        a: 'Meldet euch bei der Person, die euch eingeladen hat. Sie kann eure Anmeldung ändern oder entfernen. Sagt bitte so früh wie möglich Bescheid, denn andere Teams rechnen mit eurem Essen. Am besten schlagt ihr gleich ein Team vor, das für euch einspringt.',
+      },
+      {
+        q: 'Wer sieht unsere Daten?',
+        a: <>Die Organisierenden und der Betreiber dieser Website sehen alle Angaben. Teams, mit denen ihr esst, können eure Adresse und euer Klingelschild erfahren. Wer für euch kocht, erfährt eure Allergien. Mehr dazu in der <Link to="/datenschutz" className="underline text-accent">Datenschutzerklärung</Link>.</>,
+      },
+    ],
+  },
+  {
+    title: 'Vor dem Abend',
+    items: [
+      {
+        q: 'Wann erfahren wir, wo wir hinmüssen und was wir kochen?',
+        a: 'Vor dem Abend bekommt ihr euren persönlichen Plan, oft etwa eine Woche vorher. Darin stehen für jeden Gang Uhrzeit, Adresse und Klingelschild und was ihr vorbereitet. Ist er kurz vorher noch nicht da, fragt bei den Organisierenden nach.',
+      },
+      {
+        q: 'Wissen wir vorher, wen wir treffen?',
+        a: 'Nein, und das ist der Spaß daran! Im Plan stehen nur die Adressen und der Name an der Klingel. Wer sonst noch am Tisch sitzt, erfahrt ihr erst, wenn ihr da seid.',
+      },
+      {
+        q: 'Für wie viele Personen müssen wir kochen?',
+        a: 'Meist für etwa 6 Personen, euch selbst eingeschlossen. Die genaue Zahl steht in eurem Plan. Plant ruhig großzügig, ein guter Richtwert sind 20 bis 30 % mehr, als ihr denkt.',
+      },
+      {
+        q: 'Woher wissen wir, was unsere Gäste essen?',
+        a: 'In eurem Plan steht, ob euer Gang vegetarisch oder vegan sein soll und welche Allergien oder Unverträglichkeiten es gibt. Steht dort nichts, könnt ihr kochen, was ihr möchtet.',
+      },
+      {
+        q: 'Was eignet sich zum Kochen?',
+        a: 'Am besten etwas, das ihr vorher fertig machen und dann nur noch aufwärmen oder anrichten könnt. So sitzt ihr mit am Tisch, statt in der Küche zu stehen. Für eine gemeinsame Nachspeise passt etwas, das sich gut transportieren lässt.',
+      },
+      {
+        q: 'Wir kochen die Hauptspeise, sind vorher aber selbst eingeladen. Wie klappt das?',
+        a: 'Bereitet alles vor, bevor ihr zur Vorspeise geht, und brecht dort ein paar Minuten früher auf. Dann müsst ihr zu Hause nur noch aufwärmen, bis eure Gäste klingeln.',
+      },
+      {
+        q: 'Müssen wir etwas mitbringen?',
+        a: 'Nur wenn ihr die Nachspeise für alle vorbereitet, dann nehmt ihr sie mit zum gemeinsamen Ort. Getränke stellt üblicherweise das Team, das gerade kocht. Ist etwas anderes geplant, sagen euch das die Organisierenden.',
+      },
+    ],
+  },
+  {
+    title: 'Am Abend',
+    items: [
+      {
+        q: 'Wie lange dauert ein Gang?',
+        a: 'Meist liegen etwa 90 Minuten zwischen zwei Gängen, der Weg schon eingerechnet. Brecht also rechtzeitig auf und plant für den Ortswechsel 20 bis 30 Minuten ein. Die genauen Uhrzeiten stehen in eurem Plan.',
+      },
+      {
+        q: 'Was machen wir, wenn wir uns verspäten oder die Adresse nicht finden?',
+        a: 'Ruft die Organisierenden an. Oft steht dafür eine Nummer in eurem Plan, speichert sie am besten vorher ein.',
+      },
+      {
+        q: 'Wie geht der Abend zu Ende?',
+        a: 'Mit der Nachspeise. Meist treffen sich dafür alle an einem Ort, manchmal gibt es sie wieder in kleinen Runden. Was bei euch geplant ist, steht in eurem Plan.',
+      },
+    ],
+  },
+]
 
 export default function FuerGaestePage() {
   return (
@@ -128,7 +153,9 @@ export default function FuerGaestePage() {
       <main className="flex-1">
         <GuestExplainer />
         <StepByStep />
-        <GuestFAQ />
+        <Faq title="Häufige Fragen von Gästen" groups={FAQS}>
+          Deine Frage ist nicht dabei? Frag die Person, die dich eingeladen hat.
+        </Faq>
 
         {/* CTA */}
         <section className="py-14 px-4 text-center bg-accent-soft">

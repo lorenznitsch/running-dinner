@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Faq from '../components/Faq'
 import Footer from '../components/Footer'
 import { useState } from 'react'
 import { adminPath, forgetDinner, loadDinners } from '../lib/myDinners'
@@ -102,65 +103,106 @@ function HowItWorks() {
   )
 }
 
-function FAQ() {
-  const faqs = [
-    {
-      q: 'Wie viele Teams brauche ich?',
-      a: 'Am besten mindestens 9 Teams, also 18 Personen. Möglich ist es ab 3 Teams, dann treffen sich einige mehrmals. Nach oben gibt es keine feste Grenze, getestet haben wir bis 60 Teams.',
-    },
-    {
-      q: 'Wann sollte ich die Gäste einladen?',
-      a: 'Schicke den Link etwa drei bis vier Wochen vorher herum. Schließe die Anmeldung ungefähr eine Woche vor dem Abend und verschicke dann die Pläne, damit alle in Ruhe einkaufen können.',
-    },
-    {
-      q: 'Was ist, wenn ein Team absagt?',
-      a: 'Entferne die Anmeldung auf deiner Verwaltungsseite und erstelle den Plan neu. Hast du die Nachrichten schon verschickt, siehst du bei jedem Team, ob sich sein Plan geändert hat.',
-    },
-    {
-      q: 'Werden die Daten gespeichert?',
-      a: 'Ja, die Anmeldungen liegen in einer Datenbank in der EU (Supabase), damit du sie jederzeit öffnen kannst. Nach dem Abend kannst du alles selbst löschen. Mehr dazu in der Datenschutzerklärung.',
-    },
-    {
-      q: 'Ich habe schon Anmeldungen, zum Beispiel aus Google Forms. Geht das auch?',
-      a: <>Ja. Exportiere sie als CSV-Datei und <Link to="/tool" className="underline text-accent">lade sie hier hoch</Link>.</>,
-    },
-  ]
+const linkCls = 'underline text-accent'
 
-  const [open, setOpen] = useState(null)
-
-  return (
-    <section className="py-14 md:py-20 px-4 bg-white">
-      <div className="max-w-3xl mx-auto">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">Häufige Fragen</h2>
-        </div>
-        <div className="space-y-3">
-          {faqs.map((faq, i) => (
-            <div key={i} className="border border-gray-200 rounded-xl overflow-hidden">
-              <button
-                onClick={() => setOpen(open === i ? null : i)}
-                className="w-full flex items-center justify-between px-6 py-5 text-left font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
-              >
-                <span>{faq.q}</span>
-                <span
-                  className="text-xl text-accent transition-transform duration-200 flex-shrink-0 ml-4"
-                  style={{ transform: open === i ? 'rotate(45deg)' : 'rotate(0deg)' }}
-                >
-                  +
-                </span>
-              </button>
-              {open === i && (
-                <div className="px-6 pb-5 text-gray-500 leading-relaxed border-t border-gray-100 pt-4">
-                  {faq.a}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
+const FAQS = [
+  {
+    title: 'Vor dem Start',
+    items: [
+      {
+        q: 'Wie viele Teams brauche ich?',
+        a: 'Am besten mindestens 9 Teams, also 18 Personen. Dann trifft sich in der Regel niemand doppelt, nur bei genau 10 Teams klappt das nicht ganz. Möglich ist es ab 3 Teams, dann treffen sich einige mehrmals. Nach oben gibt es keine feste Grenze, getestet haben wir bis 60 Teams.',
+      },
+      {
+        q: 'Muss die Zahl der Teams durch 3 teilbar sein?',
+        a: 'Nein. Geht es nicht genau auf, essen an einigen Tischen 2 oder 4 Teams statt 3. Jedes Team hat trotzdem in jedem Gang einen Platz.',
+      },
+      {
+        q: 'Kann ich als Organisator selbst mitessen?',
+        a: 'Ja. Melde dein eigenes Team einfach über den Link für Gäste an, so wie alle anderen.',
+      },
+      {
+        q: 'Wann sollte ich die Gäste einladen?',
+        a: 'Schicke den Link etwa drei bis vier Wochen vorher herum. Schließe die Anmeldung ungefähr eine Woche vor dem Abend und verschicke dann die Pläne, damit alle in Ruhe einkaufen können.',
+      },
+      {
+        q: 'Welche Uhrzeiten passen gut?',
+        a: 'Voreingestellt sind 18:00, 19:30 und 21:00 Uhr. So bleibt pro Gang gut eine Stunde zum Essen und danach Zeit für den Weg. Liegen die Wohnungen weit auseinander, plane mehr Abstand ein.',
+      },
+      {
+        q: 'Nachspeise: alle zusammen oder in kleinen Runden?',
+        a: 'Alle zusammen ist ein schöner Abschluss, du brauchst dafür aber einen Ort, an den alle passen. Die Teams mit der Nachspeise bereiten sie zu Hause vor und bringen sie mit. Ohne so einen Ort nimmst du kleine Runden, dann wird auch die Nachspeise bei den Teams gegessen. Du kannst das auch erst beim Planen entscheiden.',
+      },
+      {
+        q: 'Funktioniert das in jeder Stadt?',
+        a: 'Ja. Am einfachsten wird der Abend, wenn alle in derselben Gegend wohnen. Die Wege mit dem Fahrrad kannst du dir überall anzeigen lassen, Verbindungen mit Bus und Bahn nur in Berlin und Brandenburg.',
+      },
+      {
+        q: 'Was kostet das?',
+        a: 'Nichts. Weder du noch deine Gäste brauchen ein Konto. Die Zutaten für den eigenen Gang zahlt üblicherweise jedes Team selbst.',
+      },
+    ],
+  },
+  {
+    title: 'Anmeldungen',
+    items: [
+      {
+        q: 'Kann ich Anmeldungen ändern oder selbst eintragen?',
+        a: 'Ja. Auf deiner Verwaltungsseite kannst du jede Anmeldung bearbeiten oder entfernen. Möchtest du ein Team selbst eintragen, fülle die Anmeldung über den Link für Gäste aus und kläre vorher, dass das Team einverstanden ist.',
+      },
+      {
+        q: 'Ich habe schon Anmeldungen, zum Beispiel aus Google Forms. Geht das auch?',
+        a: <>Ja. Exportiere sie als CSV-Datei mit einer Zeile pro Team und <Link to="/tool" className={linkCls}>lade sie hier hoch</Link>. Hilfreich sind Spalten für Namen, Adresse, Klingelschild, Handynummer, E-Mail, Ernährung und Allergien.</>,
+      },
+      {
+        q: 'Wie komme ich später wieder zu meinem Dinner?',
+        a: 'Im selben Browser findest du es auf der Startseite unter „Deine Dinner“. Auf jedem anderen Gerät brauchst du deinen Verwaltungslink. Maile ihn dir am besten gleich nach dem Anlegen und gib ihn nicht weiter.',
+      },
+    ],
+  },
+  {
+    title: 'Plan und Nachrichten',
+    items: [
+      {
+        q: 'Wie werden die Teams verteilt?',
+        a: 'Zuerst achten wir darauf, dass sich Teams möglichst nicht zweimal treffen. Danach zählen kurze Wege und eine ähnliche Ernährung am Tisch. Hat ein Team angegeben, dass es einen Gang nicht kochen kann, berücksichtigen wir das nach Möglichkeit.',
+      },
+      {
+        q: 'Kann ich den Plan selbst anpassen?',
+        a: 'Ja. Vor dem Erstellen kannst du festlegen, welche Teams nicht zusammen essen sollen. Im fertigen Plan kannst du Plätze und Gänge einzeln tauschen oder alles neu mischen.',
+      },
+      {
+        q: 'Was ist mit Allergien und verschiedenen Ernährungsweisen?',
+        a: 'Das fragt die Anmeldung ab. Wer kocht, liest in der eigenen Nachricht, ob der Gang vegetarisch oder vegan sein soll und welche Allergien es am Tisch gibt.',
+      },
+      {
+        q: 'Wie bekommen die Gäste ihren Plan?',
+        a: 'Du verschickst ihn. Für jedes Team liegt eine fertige Nachricht bereit, mit Uhrzeiten, Adressen und dem Gang, den es kocht. Ein Klick öffnet WhatsApp oder dein Mailprogramm, abschicken musst du selbst. Automatisch geht nichts raus.',
+      },
+      {
+        q: 'Was ist, wenn ein Team absagt?',
+        a: 'Findest du Ersatz, bearbeite die Anmeldung und trage dort das neue Team ein. Die Tische bleiben dann gleich. Ohne Ersatz entfernst du die Anmeldung, und der Plan wird neu gemischt. In beiden Fällen öffnest du danach den Plan und klickst auf „Übernehmen“. Beim Verschicken siehst du, welche Teams eine neue Nachricht brauchen.',
+      },
+      {
+        q: 'Kann ich den Plan auf einem anderen Gerät öffnen?',
+        a: 'Nein, der Plan liegt nur in dem Browser, in dem du ihn erstellt hast, und wird nach 30 Tagen ohne Öffnen gelöscht. Lade ihn zur Sicherheit als PDF herunter. Die Anmeldungen erreichst du mit dem Verwaltungslink von überall.',
+      },
+    ],
+  },
+  {
+    title: 'Daten',
+    items: [
+      {
+        q: 'Wo werden die Daten gespeichert, und wer sieht sie?',
+        a: <>Die Anmeldungen liegen in einer Datenbank in der EU (Supabase). Sehen können sie alle, die deinen Verwaltungslink haben, und der Betreiber dieser Website. Lädst du stattdessen eine CSV-Datei hoch, bleiben die Anmeldungen in deinem Browser. Für Karte und Wege werden Adressen ohne Namen an Kartendienste übertragen. Mehr dazu in der <Link to="/datenschutz" className={linkCls}>Datenschutzerklärung</Link>.</>,
+      },
+      {
+        q: 'Wie lösche ich alles nach dem Abend?',
+        a: 'Ganz unten auf deiner Verwaltungsseite löschst du das Dinner mit allen Anmeldungen. Ein Plan, der in diesem Browser gespeichert ist, wird mitgelöscht. Heruntergeladene Dateien und verschickte Nachrichten bleiben bestehen.',
+      },
+    ],
+  },
+]
 
 export default function LandingPage() {
   return (
@@ -170,7 +212,9 @@ export default function LandingPage() {
         <Hero />
         <Explainer />
         <HowItWorks />
-        <FAQ />
+        <Faq title="Häufige Fragen" groups={FAQS}>
+          Du bist eingeladen? Antworten für Gäste findest du unter <Link to="/fuer-gaeste" className={linkCls}>Infos für Gäste</Link>.
+        </Faq>
       </main>
       <Footer />
     </div>
