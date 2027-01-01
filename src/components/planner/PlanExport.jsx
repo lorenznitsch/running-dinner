@@ -2,16 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 import { saveAs } from 'file-saver'
-import { COURSE } from '../../lib/theme'
 import TeamTable from './TeamTable'
+import { useLang } from '../../lib/i18n'
 
-function saveCsv(plan, config) {
-  const at = (team, course) => team.groups[course]?.host
+function saveCsv(plan, config, { tr, course, diet }) {
+  const at = (team, key) => team.groups[key]?.host
   const place = host => host?.address || host?.names || ''
-  const header = ['Team', 'Kocht Gang', 'Vorspeise bei (Adresse)', 'Hauptspeise bei (Adresse)', 'Nachspeise bei (Adresse)', 'Ernährung', 'Allergien']
+  const header = tr(
+    ['Team', 'Kocht Gang', 'Vorspeise bei (Adresse)', 'Hauptspeise bei (Adresse)', 'Nachspeise bei (Adresse)', 'Ernährung', 'Allergien'],
+    ['Team', 'Cooks', 'Starter at (address)', 'Main course at (address)', 'Dessert at (address)', 'Diet', 'Allergies'])
   const rows = plan.teams.map(team => [
-    team.names, COURSE[team.hostCourse]?.name || '', place(at(team, 'starter')), place(at(team, 'main')),
-    plan.dessertMode === 'distributed' ? place(at(team, 'dessert')) : config.dessertAddress, team.diet || '', team.allergies || '',
+    team.names, course(team.hostCourse), place(at(team, 'starter')), place(at(team, 'main')),
+    plan.dessertMode === 'distributed' ? place(at(team, 'dessert')) : config.dessertAddress, diet(team.diet), team.allergies || '',
   ])
   const csv = [header, ...rows].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n')
   saveAs(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }), 'running-dinner-plan.csv')
@@ -19,6 +21,8 @@ function saveCsv(plan, config) {
 
 /** Plan als PDF oder CSV. Die Tabelle für das PDF wird nur kurz außerhalb des Bildes gezeichnet. */
 export default function PlanExport({ plan, config }) {
+  const i18n = useLang()
+  const { tr } = i18n
   const [saving, setSaving] = useState(false)
   const ref = useRef(null)
 
@@ -41,8 +45,8 @@ export default function PlanExport({ plan, config }) {
 
   return (
     <>
-      <button onClick={() => setSaving(true)} disabled={saving} className="btn btn-sm btn-secondary">{saving ? 'Wird gespeichert…' : 'Plan als PDF'}</button>
-      <button onClick={() => saveCsv(plan, config)} className="btn btn-sm btn-secondary">Plan als CSV</button>
+      <button onClick={() => setSaving(true)} disabled={saving} className="btn btn-sm btn-secondary">{saving ? tr('Wird gespeichert…', 'Saving…') : tr('Plan als PDF', 'Plan as PDF')}</button>
+      <button onClick={() => saveCsv(plan, config, i18n)} className="btn btn-sm btn-secondary">{tr('Plan als CSV', 'Plan as CSV')}</button>
       {saving && (
         <div aria-hidden="true" className="fixed top-0 -left-[3000px] w-[1000px] bg-white p-2" ref={ref}><TeamTable plan={plan} /></div>
       )}

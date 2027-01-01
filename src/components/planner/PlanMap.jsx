@@ -6,6 +6,7 @@ import html2canvas from 'html2canvas'
 import { escapeHtml } from '../../lib/html'
 import { COURSE, LINE } from '../../lib/theme'
 import CopyButton from '../CopyButton'
+import { useLang } from '../../lib/i18n'
 
 const OTHER = '#6B5D50'
 
@@ -19,31 +20,33 @@ function pinIcon(color, small) {
 }
 
 /** Alle Orte des Abends als { cat, lat, lng, title, sub, address } */
-function collectPoints(plan, config) {
+function collectPoints(plan, config, { tr, course: courseName }) {
   const points = []
   const add = (cat, coord, title, sub, address) => coord && points.push({ cat, lat: coord.lat, lng: coord.lng, title, sub, address })
   for (const course of ['starter', 'main', 'dessert']) {
-    for (const { host } of plan.groups[course] || []) add(course, plan.teamCoords[host.id], host.names, COURSE[course].name, host.address)
+    for (const { host } of plan.groups[course] || []) add(course, plan.teamCoords[host.id], host.names, courseName(course), host.address)
   }
   if (plan.dessertMode !== 'distributed') {
-    add('dessert', plan.dessertCoord, 'Gemeinsame Nachspeise', 'Alle Teams', config.dessertAddress)
-    for (const t of plan.teams.filter(t => t.hostCourse === 'dessert')) add('other', plan.teamCoords[t.id], t.names, 'Bringt die Nachspeise mit', t.address)
+    add('dessert', plan.dessertCoord, tr('Gemeinsame Nachspeise', 'Shared dessert'), tr('Alle Teams', 'All teams'), config.dessertAddress)
+    for (const t of plan.teams.filter(t => t.hostCourse === 'dessert')) add('other', plan.teamCoords[t.id], t.names, tr('Bringt die Nachspeise mit', 'Brings dessert'), t.address)
   }
   return points
 }
 
 export default function PlanMap({ plan, config }) {
+  const i18n = useLang()
+  const { tr, course } = i18n
   const mapRef = useRef(null)
   const layers = useRef({})
   const [hidden, setHidden] = useState([])
   const [saving, setSaving] = useState(false)
-  const points = collectPoints(plan, config)
+  const points = collectPoints(plan, config, i18n)
   const shared = plan.dessertMode !== 'distributed'
   const categories = [
-    { key: 'starter', label: 'Vorspeise', color: COURSE.starter.color },
-    { key: 'main', label: 'Hauptspeise', color: COURSE.main.color },
-    { key: 'dessert', label: 'Nachspeise', color: COURSE.dessert.color },
-    ...(shared ? [{ key: 'other', label: 'Bringen Nachspeise mit', color: OTHER }] : []),
+    { key: 'starter', label: course('starter'), color: COURSE.starter.color },
+    { key: 'main', label: course('main'), color: COURSE.main.color },
+    { key: 'dessert', label: course('dessert'), color: COURSE.dessert.color },
+    ...(shared ? [{ key: 'other', label: tr('Bringen Nachspeise mit', 'Bring dessert'), color: OTHER }] : []),
   ]
 
   useEffect(() => {
@@ -51,7 +54,7 @@ export default function PlanMap({ plan, config }) {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
     }).addTo(map)
-    const all = collectPoints(plan, config)
+    const all = collectPoints(plan, config, i18n)
     layers.current = {}
     for (const p of all) {
       const layer = (layers.current[p.cat] ??= L.layerGroup().addTo(map))
@@ -61,14 +64,14 @@ export default function PlanMap({ plan, config }) {
     }
     if (all.length > 0) map.fitBounds(L.latLngBounds(all.map(p => [p.lat, p.lng])), { padding: [40, 40] })
     return () => map.remove()
-  }, [plan, config])
+  }, [plan, config, i18n])
 
   // Ausgeblendete Gänge nach jedem Neuzeichnen wieder anwenden
   useEffect(() => {
     for (const [cat, layer] of Object.entries(layers.current)) {
       layer.eachLayer(marker => marker.setOpacity(hidden.includes(cat) ? 0 : 1))
     }
-  }, [hidden, plan, config])
+  }, [hidden, plan, config, i18n])
 
   const toggle = key => setHidden(h => (h.includes(key) ? h.filter(k => k !== key) : [...h, key]))
 
@@ -104,8 +107,8 @@ export default function PlanMap({ plan, config }) {
       </div>
       <div ref={mapRef} className="relative z-0 h-80 rounded-xl overflow-hidden border border-gray-200" />
       <div className="flex flex-wrap gap-2 mt-3">
-        <CopyButton text={shareUrl} label="Link zur Karte kopieren" />
-        <button onClick={savePdf} disabled={saving} className="btn btn-sm btn-secondary">{saving ? 'Wird gespeichert…' : 'Als PDF'}</button>
+        <CopyButton text={shareUrl} label={tr('Link zur Karte kopieren', 'Copy map link')} />
+        <button onClick={savePdf} disabled={saving} className="btn btn-sm btn-secondary">{saving ? tr('Wird gespeichert…', 'Saving…') : tr('Als PDF', 'As PDF')}</button>
       </div>
     </div>
   )

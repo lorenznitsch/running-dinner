@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { LANDING_FAQS_EN } from '../content/faqEn'
 import Faq from '../components/Faq'
 import Footer from '../components/Footer'
 import { useState } from 'react'
@@ -6,18 +7,22 @@ import { adminPath, forgetDinner, loadDinners } from '../lib/myDinners'
 import StartButton from '../components/StartButton'
 import CourseTables from '../components/CourseTables'
 import Steps from '../components/Steps'
+import LanguageSwitch from '../components/LanguageSwitch'
 import Logo from '../components/Logo'
+import { useLang } from '../lib/i18n'
 
 
 function Navbar() {
+  const { tr } = useLang()
   return (
     <nav className="sticky top-0 z-50 bg-white border-b border-gray-100">
       <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
         <Logo />
         <div className="flex items-center gap-4">
           <Link to="/fuer-gaeste" className="text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors hidden sm:block">
-            Für Gäste
+            {tr('Für Gäste', 'For guests')}
           </Link>
+          <LanguageSwitch />
           <StartButton />
         </div>
       </div>
@@ -27,42 +32,44 @@ function Navbar() {
 
 /** Dinner, die in diesem Browser angelegt oder geöffnet wurden */
 function MyDinners() {
+  const { tr, locale } = useLang()
   const [dinners, setDinners] = useState(loadDinners)
   if (dinners.length === 0) return null
   return (
     <section aria-labelledby="my-dinners" className="max-w-xl mx-auto mt-10 bg-white border border-gray-200 rounded-2xl p-5 text-left">
-      <h2 id="my-dinners" className="font-display text-xl text-gray-900">Deine Dinner</h2>
+      <h2 id="my-dinners" className="font-display text-xl text-gray-900">{tr('Deine Dinner', 'Your dinners')}</h2>
       <ul className="divide-y divide-gray-100">
         {dinners.map(d => (
           <li key={d.id} className="py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-gray-900 break-words">{d.name || 'Running Dinner'}</p>
-              {d.date && <p className="text-sm text-gray-600">{new Date(`${d.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
-              <button onClick={() => setDinners(forgetDinner(d.id))} className="text-sm text-gray-500 underline hover:text-gray-900 min-h-8">Aus der Liste nehmen</button>
+              {d.date && <p className="text-sm text-gray-600">{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
+              <button onClick={() => setDinners(forgetDinner(d.id))} className="text-sm text-gray-500 underline hover:text-gray-900 min-h-8">{tr('Aus der Liste nehmen', 'Remove from list')}</button>
             </div>
-            <Link to={adminPath(d.id, d.token)} className="btn btn-sm btn-primary flex-shrink-0">Öffnen</Link>
+            <Link to={adminPath(d.id, d.token)} className="btn btn-sm btn-primary flex-shrink-0">{tr('Öffnen', 'Open')}</Link>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-gray-500">Diese Liste gibt es nur in diesem Browser. „Aus der Liste nehmen“ löscht keine Anmeldungen, du brauchst danach deinen Verwaltungslink.</p>
+      <p className="text-xs text-gray-500">{tr('Diese Liste gibt es nur in diesem Browser. „Aus der Liste nehmen“ löscht keine Anmeldungen, du brauchst danach deinen Verwaltungslink.', 'This list only exists in this browser. “Remove from list” does not delete any registrations, but you will need your admin link afterwards.')}</p>
     </section>
   )
 }
 
 function Hero() {
+  const { tr } = useLang()
   return (
     <section className="bg-gray-50 pt-14 pb-16 md:py-20 px-4">
       <div className="max-w-3xl mx-auto text-center">
         <h1 className="text-[2.6rem] md:text-6xl font-display text-gray-900 leading-tight mb-6">
-          Dein Running Dinner,<br />
-          <span className="text-accent">leicht geplant.</span>
+          {tr('Dein Running Dinner,', 'Your Running Dinner,')}<br />
+          <span className="text-accent">{tr('leicht geplant.', 'planned with ease.')}</span>
         </h1>
         <p className="text-xl text-gray-500 text-balance mb-10 max-w-xl mx-auto">
-          Drei Gänge, drei Wohnungen, lauter neue Leute am Tisch. Du lädst ein, wir verteilen die Teams. Kostenlos und ohne Konto.
+          {tr('Drei Gänge, drei Wohnungen, lauter neue Leute am Tisch. Du lädst ein, wir verteilen die Teams. Kostenlos und ohne Konto.', 'Three courses, three homes, new people at every table. You send the invitations, we assign the teams. Free and without an account.')}
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <StartButton className="btn btn-primary" />
-          <Link to="/fuer-gaeste" className="btn btn-secondary">Infos für Gäste</Link>
+          <Link to="/fuer-gaeste" className="btn btn-secondary">{tr('Infos für Gäste', 'Info for guests')}</Link>
         </div>
         <MyDinners />
       </div>
@@ -71,13 +78,14 @@ function Hero() {
 }
 
 function Explainer() {
+  const { tr } = useLang()
   return (
     <section className="py-14 md:py-20 px-4 bg-white">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-10">
-          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">Was ist ein Running Dinner?</h2>
+          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">{tr('Was ist ein Running Dinner?', 'What is a Running Dinner?')}</h2>
           <p className="text-gray-500 text-lg max-w-2xl mx-auto leading-relaxed">
-            Ihr kocht einen Gang bei euch zu Hause und seid für die anderen zu Gast. Nach jedem Gang mischt sich die Runde neu.
+            {tr('Ihr kocht einen Gang bei euch zu Hause und seid für die anderen zu Gast. Nach jedem Gang mischt sich die Runde neu.', 'You cook one course at home and are a guest for the others. After each course, the groups are mixed again.')}
           </p>
         </div>
         <CourseTables />
@@ -87,17 +95,18 @@ function Explainer() {
 }
 
 const STEPS = [
-  { title: 'Dinner anlegen', desc: 'Datum und Uhrzeiten eintragen, Link an die Gäste schicken.' },
-  { title: 'Anmeldungen sammeln', desc: 'Deine Gäste tragen Adresse, Ernährung und Allergien selbst ein.' },
-  { title: 'Plan erstellen und verschicken', desc: 'Die Teams werden passend verteilt. Für jedes Team liegt eine fertige Nachricht bereit.' },
+  { title: 'Dinner anlegen', desc: 'Datum und Uhrzeiten eintragen, Link an die Gäste schicken.', en: { title: 'Create a dinner', desc: 'Enter the date and times, then send the link to your guests.' } },
+  { title: 'Anmeldungen sammeln', desc: 'Deine Gäste tragen Adresse, Ernährung und Allergien selbst ein.', en: { title: 'Collect registrations', desc: 'Your guests enter their address, diet and allergies themselves.' } },
+  { title: 'Plan erstellen und verschicken', desc: 'Die Teams werden passend verteilt. Für jedes Team liegt eine fertige Nachricht bereit.', en: { title: 'Create and send the plan', desc: 'The teams are assigned to fitting tables. A finished message is ready for every team.' } },
 ]
 
 function HowItWorks() {
+  const { tr } = useLang()
   return (
     <section className="py-14 md:py-20 px-4 bg-gray-50">
       <div className="max-w-5xl mx-auto">
-        <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-10 text-center">So funktioniert’s</h2>
-        <Steps steps={STEPS} />
+        <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-10 text-center">{tr('So funktioniert’s', 'How it works')}</h2>
+        <Steps steps={tr(STEPS, STEPS.map(s => s.en))} />
       </div>
     </section>
   )
@@ -177,7 +186,7 @@ const FAQS = [
       },
       {
         q: 'Wie bekommen die Gäste ihren Plan?',
-        a: 'Du verschickst ihn. Für jedes Team liegt eine fertige Nachricht bereit, mit Uhrzeiten, Adressen und dem Gang, den es kocht. Ein Klick öffnet WhatsApp oder dein Mailprogramm, abschicken musst du selbst. Automatisch geht nichts raus.',
+        a: 'Du verschickst ihn. Für jedes Team liegt eine fertige Nachricht bereit, mit Uhrzeiten, Adressen und dem Gang, den es kocht, auf Deutsch oder Englisch. Ein Klick öffnet WhatsApp oder dein Mailprogramm, abschicken musst du selbst. Automatisch geht nichts raus.',
       },
       {
         q: 'Was ist, wenn ein Team absagt?',
@@ -205,6 +214,7 @@ const FAQS = [
 ]
 
 export default function LandingPage() {
+  const { tr } = useLang()
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -212,8 +222,8 @@ export default function LandingPage() {
         <Hero />
         <Explainer />
         <HowItWorks />
-        <Faq title="Häufige Fragen" groups={FAQS}>
-          Du bist eingeladen? Antworten für Gäste findest du unter <Link to="/fuer-gaeste" className={linkCls}>Infos für Gäste</Link>.
+        <Faq title={tr('Häufige Fragen', 'Frequently asked questions')} groups={tr(FAQS, LANDING_FAQS_EN)}>
+          {tr('Du bist eingeladen? Antworten für Gäste findest du unter', 'Have you been invited? You can find answers for guests under')} <Link to="/fuer-gaeste" className={linkCls}>{tr('Infos für Gäste', 'Info for guests')}</Link>.
         </Faq>
       </main>
       <Footer />

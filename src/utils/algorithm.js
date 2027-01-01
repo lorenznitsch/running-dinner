@@ -1,3 +1,5 @@
+import { COURSE_NAMES } from '../lib/i18n'
+
 /**
  * Parse CSV text into array of team objects.
  * Tries to auto-detect columns by common German/English header names.
@@ -9,7 +11,7 @@ export function parseCSV(text) {
   const delimiter = count(';') > count(',') ? ';' : ','
 
   const [headerRow, ...rows] = parseCsvRows(clean, delimiter)
-  if (!headerRow || rows.length === 0) throw new Error('Die CSV-Datei enthält keine Anmeldungen.')
+  if (!headerRow || rows.length === 0) throw new Error('empty') // Text dazu in CsvImport
   const headers = headerRow.map(h => h.toLowerCase())
 
   const findCol = (candidates, exclude = null) => {
@@ -26,12 +28,12 @@ export function parseCSV(text) {
     name1: findCol(['name 1', 'name1', 'vorname 1', 'person 1', 'teilnehmer 1'], /mail|telefon|handy|nummer/),
     name2: findCol(['name 2', 'name2', 'vorname 2', 'person 2', 'teilnehmer 2'], /mail|telefon|handy|nummer/),
     name3: findCol(['name gast 3', 'name 3', 'name3', 'person 3', 'teilnehmer 3'], /mail|telefon|handy|nummer/),
-    names: findCol(['namen', 'names', 'teilnehmer', 'name'], /mail|klingel|telefon|handy|event/),
+    names: findCol(['namen', 'names', 'teilnehmer', 'name'], /mail|klingel|doorbell|telefon|phone|handy|event/),
     diet: findCol(['ernährung', 'ernahrung', 'diet', 'kost', 'vegan', 'vegetarisch']),
     allergies: findCol(['allergi', 'unverträglich', 'intoleran', 'unvertraglich']),
     // "E-Mail-Adresse" ist keine Wohnadresse
-    address: findCol(['adresse', 'address', 'straße', 'strasse', 'wohnort'], /mail|adresse 2|address 2/),
-    address2: findCol(['adresse 2', 'address 2'], mail),
+    address: findCol(['adresse', 'address', 'straße', 'strasse', 'wohnort'], /mail|adresse 2|address 2|second|zweite/),
+    address2: findCol(['adresse 2', 'address 2', 'second address', 'zweite adresse'], mail),
     doorbell: findCol(['klingel', 'doorbell', 'türschild', 'turschild'], second),
     phone: findCol(['telefon', 'phone', 'handy', 'nummer', 'mobile', 'whatsapp'], /haus|(\b|gast |person )[23]\b/),
     phone2: findCol(['telefon 2', 'phone 2', 'phone2', 'handynummer gast 2', 'handynummer 2']),
@@ -39,9 +41,9 @@ export function parseCSV(text) {
     email: findCol(['mail'], second),
     email2: findCol(['e-mail 2', 'email 2', 'email2', 'e-mail2', 'e-mail gast 2', 'zweite mail', 'second email']),
     email3: findCol(['e-mail gast 3', 'e-mail 3', 'email 3', 'email3']),
-    groupSize: findCol(['group_size', 'group size', 'gruppengröße', 'gruppengroesse', 'personenzahl', 'personen']),
-    cannotCook: findCol(['nicht kochen']),
-    notes: findCol(['hinweis', 'notes', 'anmerkung', 'mitteilen']),
+    groupSize: findCol(['group_size', 'group size', 'gruppengröße', 'gruppengroesse', 'personenzahl', 'personen', 'team size', 'people']),
+    cannotCook: findCol(['nicht kochen', 'cannot cook', 'can\'t cook', 'can’t cook']),
+    notes: findCol(['hinweis', 'notes', 'anmerkung', 'mitteilen', 'comment']),
   }
 
   const teams = rows.map((row, index) => {
@@ -73,12 +75,10 @@ export function parseCSV(text) {
   return teams
 }
 
-export const COURSE_NAMES = { starter: 'Vorspeise', main: 'Hauptspeise', dessert: 'Nachspeise' }
-
-/** 'main' oder 'Vorspeise, Hauptspeise' → ['starter', 'main'] */
+/** 'starter,main', 'Starter, Main course' oder 'Vorspeise, Hauptspeise' → ['starter', 'main'] */
 export function parseCourses(raw) {
   const s = String(raw || '').toLowerCase()
-  return Object.keys(COURSE_NAMES).filter(c => s.includes(c) || s.includes(COURSE_NAMES[c].toLowerCase()))
+  return Object.keys(COURSE_NAMES.de).filter(c => s.includes(c) || s.includes(COURSE_NAMES.de[c].toLowerCase()))
 }
 
 /** Hängt die 3. Person an, falls sie nicht schon in den Namen steht. */
@@ -130,7 +130,8 @@ export function getRequiredDiet(tischTeams) {
   return 'omnivor'
 }
 
-export function buildMessage(team, plan, config) {
+/** Persönliche Nachricht an ein Team. Die Sprache kommt als Eintrag aus I18N und kann von der Seite abweichen. */
+export function buildMessage(team, plan, config, { tr, course, courseInText, diet }) {
   const { date, timeStarter, timeMain, timeDessert, dessertAddress, dessertDoorbell, contacts, whatsappLink, dessertMode, extraInfo } = config
 
   const starterGroup = team.groups.starter
@@ -141,19 +142,19 @@ export function buildMessage(team, plan, config) {
   const getDoorbell = (group) => group ? (group.host.doorbell || group.host.names) : ''
 
   const cookingCourse = team.hostCourse
-  const cookLabel     = COURSE_NAMES[cookingCourse] || ''
+  const cookLabel     = courseInText(cookingCourse)
 
   // Dessert location depends on mode
   const isDistributed = dessertMode === 'distributed'
 
   // Ohne Klingelschild den Zusatz ganz weglassen
-  const place = (address, doorbell) => `bei ${doorbell ? `${address}, Klingeln bei: ${doorbell}` : address}`
+  const place = (address, doorbell) => `${tr('bei', 'at')} ${doorbell ? `${address}, ${tr('Klingeln bei', 'doorbell')}: ${doorbell}` : address}`
   const dessertWhere = isDistributed
     ? (g) => where(g)
-    : () => dessertAddress ? `${place(dessertAddress, dessertDoorbell)} (alle zusammen)` : 'alle zusammen, der Ort folgt'
+    : () => dessertAddress ? `${place(dessertAddress, dessertDoorbell)} ${tr('(alle zusammen)', '(all together)')}` : tr('alle zusammen, der Ort folgt', 'all together, location to follow')
   const isHost = (group) => group?.host.id === team.id
   const where = (group) => isHost(group)
-    ? 'bei euch zu Hause. Ihr seid Gastgeber, die anderen kommen zu euch.'
+    ? tr('bei euch zu Hause. Ihr seid Gastgeber, die anderen kommen zu euch.', 'at your home. You are the hosts, the others will come to you.')
     : place(getAddress(group), getDoorbell(group))
 
   // Determine required diet from all teams at the cooking table
@@ -181,35 +182,38 @@ export function buildMessage(team, plan, config) {
     personCount = Math.ceil(totalPersons / dessertTeams)
   }
 
-  const dietAdj = requiredDiet === 'vegan' ? 'vegane' : requiredDiet === 'vegetarisch' ? 'vegetarische' : ''
-  const allergyNote = allergiesAtTable.length > 0 ? ` – bitte ohne ${[...new Set(allergiesAtTable)].join(', ')} (Allergie/Unverträglichkeit eines Gastes)` : ''
+  const dietAdj = requiredDiet === 'omnivor' ? '' : tr(`${requiredDiet}e `, `${diet(requiredDiet)} `)
+  const allergies = [...new Set(allergiesAtTable)].join(', ')
+  const allergyNote = allergies && tr(` – bitte ohne ${allergies} (Allergie/Unverträglichkeit eines Gastes)`, ` – without ${allergies} (a guest’s allergy/intolerance) –`)
 
-  const cookingLine = dietAdj
-    ? `👩‍🍳 Bitte bereitet eine ${dietAdj} ${cookLabel}${allergyNote} für ca. ${personCount} Personen vor.`
-    : `👩‍🍳 Bitte bereitet eine ${cookLabel}${allergyNote} für ca. ${personCount} Personen vor.`
+  const cookingLine = `👩‍🍳 ${tr(
+    `Bitte bereitet eine ${dietAdj}${cookLabel}${allergyNote} für ca. ${personCount} Personen vor.`,
+    `Please prepare a ${dietAdj}${cookLabel}${allergyNote} for about ${personCount} people.`)}`
 
   // Bei gemeinsamer Nachspeise kochen die Teams zu Hause und bringen sie mit
   const bringLine = cookingCourse === 'dessert' && !isDistributed
-    ? `\n🚲 Bringt sie um ${timeDessert} Uhr mit zum gemeinsamen Nachspeise-Ort.`
+    ? `\n🚲 ${tr(`Bringt sie um ${timeDessert} Uhr mit zum gemeinsamen Nachspeise-Ort.`, `Bring it along to the shared dessert location at ${timeDessert}.`)}`
     : ''
 
   const groupLine = whatsappLink
-    ? `\nHier könnt ihr der WhatsApp-Gruppe für das Running Dinner beitreten: ${whatsappLink}`
+    ? `\n${tr('Hier könnt ihr der WhatsApp-Gruppe für das Running Dinner beitreten', 'Join the WhatsApp group for the Running Dinner here')}: ${whatsappLink}`
     : ''
 
+  const at = time => tr(`${time} Uhr`, time)
+
   return `Hi ${team.names} 👋
-Hier kommt euer persönlicher Plan für das Running Dinner am ${date} 🍽️
+${tr(`Hier kommt euer persönlicher Plan für das Running Dinner am ${date}`, `Here is your personal plan for the Running Dinner on ${date}`)} 🍽️
 
-🥗 Vorspeise: ${timeStarter} Uhr ${where(starterGroup)}
-🍝 Hauptspeise: ${timeMain} Uhr ${where(mainGroup)}
-🍰 Nachspeise: ${timeDessert} Uhr ${dessertWhere(dessertGroup)}
+🥗 ${course('starter')}: ${at(timeStarter)} ${where(starterGroup)}
+🍝 ${course('main')}: ${at(timeMain)} ${where(mainGroup)}
+🍰 ${course('dessert')}: ${at(timeDessert)} ${dessertWhere(dessertGroup)}
 
-⏱️ Bitte plant für den Ortswechsel ca. 20–30 Minuten ein.
+⏱️ ${tr('Bitte plant für den Ortswechsel ca. 20–30 Minuten ein.', 'Please allow about 20–30 minutes to get from one place to the next.')}
 
 ${cookingLine}${bringLine}${extraInfo?.trim() ? `\n\n${extraInfo.trim()}` : ''}
 
-Leitet die Infos bitte an alle in eurem Team weiter.
-${contacts?.trim() ? `Falls etwas schiefläuft, meldet euch bei:\n${contacts.trim()}` : 'Falls etwas schiefläuft, meldet euch beim Organisationsteam.'}
+${tr('Leitet die Infos bitte an alle in eurem Team weiter.', 'Please pass this on to everyone in your team.')}
+${contacts?.trim() ? `${tr('Falls etwas schiefläuft, meldet euch bei', 'If anything goes wrong, contact')}:\n${contacts.trim()}` : tr('Falls etwas schiefläuft, meldet euch beim Organisationsteam.', 'If anything goes wrong, contact the organisers.')}
 ${groupLine}
-Wir freuen uns auf euch! 🎉`
+${tr('Wir freuen uns auf euch!', 'We look forward to seeing you!')} 🎉`
 }

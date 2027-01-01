@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { saveAs } from 'file-saver'
 import { supabase } from '../lib/supabase'
+import LanguageSwitch from '../components/LanguageSwitch'
 import LegalLinks from '../components/LegalLinks'
 import { ChoiceCards, Field, TextField } from '../components/form'
 import { inputCls } from '../lib/formStyles'
@@ -9,6 +10,7 @@ import { fetchSurvey, toTime } from '../lib/survey'
 import { buildCalendar } from '../lib/ics'
 import { joinNames } from '../utils/algorithm'
 import { ACCENT } from '../lib/theme'
+import { useLang } from '../lib/i18n'
 
 // ── Translations ──────────────────────────────────────────────────────────────
 const T = {
@@ -114,7 +116,7 @@ const T = {
     planNote: 'Before the evening you will get your personal plan: where to go, when, and what to cook.',
     summary: 'Your details',
     calendar: 'Add to calendar',
-    howLink: 'How the evening works (German)',
+    howLink: 'How the evening works',
     changes: 'Need to change something or cancel?',
     changesContact: c => `Contact: ${c}`,
     changesNoContact: 'Contact the person who invited you.',
@@ -227,6 +229,7 @@ function Message({ title, text, children }) {
         <h1 className="text-2xl font-display text-gray-900 mb-3">{title}</h1>
         <p className="text-gray-500 mb-6">{text}</p>
         {children}
+        <div className="mt-8"><LanguageSwitch /></div>
       </div>
     </div>
   )
@@ -241,7 +244,7 @@ export default function SurveyPage() {
   const [status, setStatus] = useState('loading') // loading | missing | error | closed | open | submitted
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [lang, setLang] = useState('de')
+  const { lang, locale } = useLang()
   const t = T[lang]
 
   const [form, setForm] = useState(() => loadForm(surveyId))
@@ -332,7 +335,7 @@ export default function SurveyPage() {
   // ── Termin ────────────────────────────────────────────────────────────────
   const title = survey?.event_name || t.fallbackTitle
   const date = survey?.event_date && new Date(`${survey.event_date}T12:00:00`)
-    .toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    .toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const times = [survey?.time_starter, survey?.time_main, survey?.time_dessert].map(toTime)
   const when = (
     <>
@@ -378,6 +381,7 @@ export default function SurveyPage() {
     return (
       <div className="min-h-screen bg-gray-50 px-4 py-10">
         <main className="max-w-lg mx-auto">
+          <div className="text-center mb-6"><LanguageSwitch /></div>
           <div className="text-center mb-6">
             <h1 className="text-3xl font-display text-gray-900 mb-3">{t.thankYou}</h1>
             <p className="text-gray-600">{t.submitted}</p>
@@ -409,7 +413,7 @@ export default function SurveyPage() {
             </div>
           </div>
         </main>
-        <LegalLinks lang={lang} className="pt-8" />
+        <LegalLinks className="pt-8" />
       </div>
     )
   }
@@ -418,7 +422,7 @@ export default function SurveyPage() {
   const field = key => ({ value: form[key], onChange: v => set(key, v) })
 
   return (
-    <div className="min-h-screen bg-gray-50" lang={lang}>
+    <div className="min-h-screen bg-gray-50">
       {/* Header: der Abend selbst steht im Mittelpunkt */}
       <div className="pt-10 px-4 text-center">
         <p className="text-gray-500 mb-2">{t.invite}</p>
@@ -427,13 +431,7 @@ export default function SurveyPage() {
       </div>
 
       {/* Language toggle */}
-      <div className="max-w-lg mx-auto px-4 pt-5 flex justify-center gap-2">
-        {['de', 'en'].map(l => (
-          <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l} className={`btn btn-sm ${lang === l ? 'btn-primary' : 'btn-secondary'}`}>
-            {l === 'de' ? 'Deutsch' : 'English'}
-          </button>
-        ))}
-      </div>
+      <div className="px-4 pt-5 text-center"><LanguageSwitch /></div>
 
       <div className="max-w-lg mx-auto px-4 py-6">
         <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-8">
@@ -519,7 +517,7 @@ export default function SurveyPage() {
           </form>
         </div>
       </div>
-      <LegalLinks lang={lang} className="pb-8 px-4" />
+      <LegalLinks className="pb-8 px-4" />
     </div>
   )
 }
