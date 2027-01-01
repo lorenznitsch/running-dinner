@@ -3,18 +3,23 @@ import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { clearDraft, loadDraft } from '../lib/draft'
 import { joinNames } from '../utils/algorithm'
+import DietTag from '../components/DietTag'
+import LegalLinks from '../components/LegalLinks'
+import Logo from '../components/Logo'
 
-const ACCENT = '#1D9E75'
+
+/** Straße und Ort der ersten oder zweiten Adresse, leer wenn keine Straße angegeben ist */
+function formatAddress(r, n) {
+  return r[`street${n}`]
+    ? `${r[`street${n}`]} ${r[`housenumber${n}`] || ''}, ${r[`zip${n}`] || ''} ${r[`city${n}`] || ''}`.trim()
+    : ''
+}
 
 function exportCsv(responses, eventName) {
   const header = ['Namen', 'Gruppengröße', 'E-Mail', 'E-Mail 2', 'Ernährung', 'Allergien', 'Adresse 1', 'Klingelschild 1', 'Adresse 2', 'Klingelschild 2', 'Telefon 1', 'Telefon 2', 'Hinweise', 'Name Gast 3', 'Handynummer Gast 3', 'E-Mail Gast 3']
   const rows = responses.map(r => {
-    const addr1 = r.street1
-      ? `${r.street1} ${r.housenumber1 || ''}, ${r.zip1 || ''} ${r.city1 || ''}`.trim()
-      : (r.address || '')
-    const addr2 = r.street2
-      ? `${r.street2} ${r.housenumber2 || ''}, ${r.zip2 || ''} ${r.city2 || ''}`.trim()
-      : ''
+    const addr1 = formatAddress(r, 1) || r.address || ''
+    const addr2 = formatAddress(r, 2)
     return [
       r.names, r.group_size || 2, r.email || '', r.email2 || '', r.diet, r.allergies || '',
       addr1, r.doorbell1 || r.doorbell || '',
@@ -59,27 +64,27 @@ function DeleteSurvey({ surveyId, adminToken, count, onDeleted }) {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mt-6">
-      <h2 className="font-semibold text-gray-900 text-sm">Umfrage löschen</h2>
+    <div className="bg-white rounded-2xl border border-gray-100 p-5 mt-6">
+      <h2 className="font-display text-gray-900 text-lg">Umfrage löschen</h2>
       <p className="text-sm text-gray-500 mt-1 mb-4">
         Lösche die Umfrage, wenn das Dinner vorbei ist und du die Daten deiner Gäste nicht mehr brauchst.
       </p>
       {!confirming ? (
         <button onClick={() => setConfirming(true)}
-          className="py-2.5 px-4 rounded-xl font-semibold text-sm text-red-700 border border-red-200 hover:bg-red-50 transition-colors">
+          className="btn btn-sm btn-secondary text-red-700">
           Umfrage und Anmeldungen löschen
         </button>
       ) : (
-        <div role="alertdialog" aria-label="Umfrage löschen" className="p-4 bg-red-50 border border-red-200 rounded-xl">
+        <div role="alertdialog" aria-label="Umfrage löschen" className="notice notice-error">
           <p className="text-sm text-red-900 mb-3">
             Die Umfrage und {count === 1 ? 'eine Anmeldung' : `alle ${count} Anmeldungen`} werden endgültig gelöscht.
             Das lässt sich nicht rückgängig machen. Heruntergeladene Dateien und verschickte Nachrichten bleiben bestehen.
           </p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => { setConfirming(false); setError('') }} disabled={deleting}
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 border border-gray-200 bg-white disabled:opacity-50">Abbrechen</button>
+              className="btn btn-sm btn-secondary">Abbrechen</button>
             <button onClick={handleDelete} disabled={deleting}
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-red-600 disabled:opacity-50">
+              className="btn btn-sm btn-danger">
               {deleting ? 'Wird gelöscht…' : 'Endgültig löschen'}
             </button>
           </div>
@@ -185,7 +190,6 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center text-gray-400">
-          <div className="text-4xl mb-3 animate-pulse">🍽️</div>
           <p>Lade Admin-Ansicht…</p>
         </div>
       </div>
@@ -196,9 +200,9 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">Umfrage gelöscht</h1>
+          <h1 className="text-2xl font-display text-gray-900 mb-3">Umfrage gelöscht</h1>
           <p className="text-gray-500 mb-6">Die Umfrage und alle Anmeldungen sind gelöscht. Teilnehmer-Link und Admin-Link funktionieren nicht mehr.</p>
-          <Link to="/" className="text-sm font-semibold" style={{ color: ACCENT }}>← Zur Startseite</Link>
+          <Link to="/" className="text-sm font-semibold text-accent">← Zur Startseite</Link>
         </div>
       </div>
     )
@@ -208,10 +212,9 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <div className="text-5xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">Kein Zugriff</h1>
+          <h1 className="text-2xl font-display text-gray-900 mb-3">Kein Zugriff</h1>
           <p className="text-gray-500 mb-6">{accessError}</p>
-          <Link to="/" className="text-sm font-semibold" style={{ color: ACCENT }}>← Zur Startseite</Link>
+          <Link to="/" className="text-sm font-semibold text-accent">← Zur Startseite</Link>
         </div>
       </div>
     )
@@ -219,21 +222,13 @@ export default function AdminPage() {
 
   // ── Admin View ───────────────────────────────────────────────────────────────
 
-  const dietColors = {
-    vegan: 'bg-green-100 text-green-700',
-    vegetarisch: 'bg-lime-100 text-lime-700',
-    omnivor: 'bg-gray-100 text-gray-500',
-  }
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Nav */}
-      <nav className="bg-white border-b border-gray-100 shadow-sm">
+      <nav className="bg-white border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-gray-900">
-            <span style={{ color: ACCENT }}>🍽️</span>
-            <span>Running Dinner</span>
-          </Link>
+          <Logo />
           <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full font-mono">{surveyId}</span>
         </div>
       </nav>
@@ -241,10 +236,10 @@ export default function AdminPage() {
       <div className="max-w-5xl mx-auto px-4 py-10">
 
         {/* Header */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-6">
+        <div className="bg-white rounded-2xl border border-gray-100 p-6 mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-display text-gray-900">
                 {survey?.event_name || 'Running Dinner'} – Admin
               </h1>
               <p className="text-gray-400 text-sm mt-1">
@@ -252,15 +247,10 @@ export default function AdminPage() {
                 {survey?.created_at && ` · Erstellt am ${new Date(survey.created_at).toLocaleDateString('de-DE')}`}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <div
-                className="text-center px-5 py-3 rounded-xl text-white font-bold text-2xl leading-none"
-                style={{ backgroundColor: ACCENT }}
-              >
-                {responses.length}
-                <div className="text-xs font-normal opacity-80 mt-0.5">Anmeldungen</div>
-              </div>
-            </div>
+            <p className="text-gray-600 flex-shrink-0">
+              <span className="font-display text-4xl text-accent mr-2">{responses.length}</span>
+              {responses.length === 1 ? 'Anmeldung' : 'Anmeldungen'}
+            </p>
           </div>
 
           {/* Action buttons */}
@@ -268,25 +258,24 @@ export default function AdminPage() {
             <button
               onClick={() => fetchData(true)}
               disabled={refreshing}
-              className="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm border border-gray-200 hover:bg-gray-50 transition-colors disabled:opacity-50"
+              className="btn btn-sm btn-secondary flex-1"
             >
-              {refreshing ? '🔄 Aktualisiere…' : '🔄 Aktualisieren'}
+              {refreshing ? 'Aktualisiere…' : 'Aktualisieren'}
             </button>
             <button
               onClick={() => exportCsv(responses, survey?.event_name)}
               disabled={responses.length === 0}
-              className="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm border border-gray-200 hover:bg-gray-50 transition-colors disabled:opacity-40"
+              className="btn btn-sm btn-secondary flex-1"
             >
-              📥 Als CSV exportieren
+              Als CSV exportieren
             </button>
             <button
               onClick={handleCreatePlan}
               disabled={responses.length < 3}
-              className="flex-1 py-2.5 px-4 rounded-xl font-bold text-white text-sm transition-opacity disabled:opacity-40"
-              style={{ backgroundColor: ACCENT }}
+              className="btn btn-sm btn-primary flex-1"
               title={responses.length < 3 ? 'Mindestens 3 Anmeldungen benötigt' : ''}
             >
-              🎲 Dinner-Plan erstellen →
+              Dinner-Plan erstellen →
             </button>
           </div>
           {responses.length < 3 && responses.length > 0 && (
@@ -297,36 +286,55 @@ export default function AdminPage() {
         </div>
 
         {/* Share links */}
-        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 mb-6">
-          <p className="text-sm font-semibold text-blue-900 mb-3">🔗 Teilnehmer-Link teilen</p>
+        <div className="notice mb-6">
+          <p className="text-sm font-semibold text-gray-900 mb-3">Teilnehmer-Link teilen</p>
           <div className="flex gap-2">
             <input
               readOnly
               value={`${window.location.origin}/survey/${surveyId}`}
-              className="flex-1 text-xs bg-white border border-blue-200 rounded-lg px-3 py-2.5 text-gray-700 font-mono"
+              className="flex-1 text-xs bg-white border border-gray-300 rounded-lg px-3 py-2.5 text-gray-700 font-mono"
             />
             <button
               onClick={() => navigator.clipboard.writeText(`${window.location.origin}/survey/${surveyId}`)}
-              className="px-3 py-2 rounded-lg text-xs font-semibold border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 transition-colors flex-shrink-0"
+              className="btn btn-sm btn-secondary flex-shrink-0"
             >
-              📋 Kopieren
+              Kopieren
             </button>
           </div>
         </div>
 
         {/* Responses table */}
         {responses.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
-            <div className="text-4xl mb-3">📭</div>
+          <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center">
             <p className="text-gray-500 font-medium">Noch keine Anmeldungen</p>
             <p className="text-gray-400 text-sm mt-1">Teile den Teilnehmer-Link mit deinen Gästen.</p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900 text-sm">Alle Anmeldungen</h2>
+              <h2 className="font-display text-gray-900 text-lg">Alle Anmeldungen</h2>
             </div>
-            <div className="overflow-x-auto">
+            {/* Handy: eine Karte pro Anmeldung */}
+            <ul className="sm:hidden divide-y divide-gray-100">
+              {responses.map(r => (
+                <li key={r.id} className="px-5 py-4 text-sm text-gray-700 space-y-1 break-words">
+                  <p className="flex items-center gap-2 font-semibold text-base text-gray-900">
+                    <span className="min-w-0">{joinNames(r.names, r.group_size === 3 ? r.name3 : '')}</span>
+                    <DietTag diet={r.diet} />
+                  </p>
+                  {r.allergies && <p><strong>Allergien:</strong> {r.allergies}</p>}
+                  <p>{formatAddress(r, 1) || r.address}</p>
+                  {r.street2 && <p>Zweite Adresse: {formatAddress(r, 2)}</p>}
+                  {(r.doorbell1 || r.doorbell) && <p>Klingel: {[r.doorbell1 || r.doorbell, r.doorbell2].filter(Boolean).join(' / ')}</p>}
+                  <p>{[r.phone1 || r.phone, r.phone2, r.phone3].filter(Boolean).join(' / ')}</p>
+                  {[r.email, r.email2, r.email3].filter(Boolean).map(mail => (
+                    <p key={mail}><a href={`mailto:${mail}`} className="underline text-accent">{mail}</a></p>
+                  ))}
+                  {r.notes && <p><strong>Hinweis:</strong> {r.notes}</p>}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-gray-400 uppercase tracking-wide border-b border-gray-100 bg-gray-50">
@@ -345,12 +353,8 @@ export default function AdminPage() {
                 <tbody className="divide-y divide-gray-50">
                   {responses.map((r, i) => {
                     // Compose address display
-                    const addr1 = r.street1
-                      ? `${r.street1} ${r.housenumber1 || ''}, ${r.zip1 || ''} ${r.city1 || ''}`.trim()
-                      : (r.address || '–')
-                    const addr2 = r.street2
-                      ? `${r.street2} ${r.housenumber2 || ''}, ${r.zip2 || ''} ${r.city2 || ''}`.trim()
-                      : null
+                    const addr1 = formatAddress(r, 1) || r.address || '–'
+                    const addr2 = formatAddress(r, 2)
                     const phones = [r.phone1 || r.phone, r.phone2, r.phone3].filter(Boolean).join(' / ')
                     const doorbells = [r.doorbell1 || r.doorbell, r.doorbell2].filter(Boolean).join(' / ')
 
@@ -358,29 +362,27 @@ export default function AdminPage() {
                       <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-4 py-3 text-gray-400 text-xs">{i + 1}</td>
                         <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{joinNames(r.names, r.group_size === 3 ? r.name3 : '')}</td>
-                        <td className="px-4 py-3 text-blue-600 text-xs whitespace-nowrap">
+                        <td className="px-4 py-3 text-accent text-xs whitespace-nowrap">
                           {r.email
-                            ? <><a href={`mailto:${r.email}`} className="underline hover:text-blue-800">{r.email}</a>
-                               {r.email2 && <><br/><a href={`mailto:${r.email2}`} className="underline hover:text-blue-800 text-gray-400">{r.email2}</a></>}</>
-                            : <span className="text-gray-300">–</span>}
+                            ? <><a href={`mailto:${r.email}`} className="underline">{r.email}</a>
+                               {r.email2 && <><br/><a href={`mailto:${r.email2}`} className="underline text-gray-400">{r.email2}</a></>}</>
+                            : <span className="text-gray-400">–</span>}
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${dietColors[r.diet] || dietColors.omnivor}`}>
-                            {r.diet || 'omnivor'}
-                          </span>
+                          {r.diet && r.diet !== 'omnivor' ? <DietTag diet={r.diet} /> : <span className="text-xs text-gray-500">omnivor</span>}
                         </td>
-                        <td className="px-4 py-3 text-orange-600 text-xs">{r.allergies || <span className="text-gray-300">–</span>}</td>
+                        <td className="px-4 py-3 text-amber-800 text-xs">{r.allergies || <span className="text-gray-400">–</span>}</td>
                         <td className="px-4 py-3 text-gray-600 text-xs">
                           <span>{addr1}</span>
                           {addr2 && <span className="block text-gray-400 mt-0.5">({addr2})</span>}
                         </td>
                         <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                          {doorbells || <span className="text-gray-300">–</span>}
+                          {doorbells || <span className="text-gray-400">–</span>}
                         </td>
                         <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                          {phones || <span className="text-gray-300">–</span>}
+                          {phones || <span className="text-gray-400">–</span>}
                         </td>
-                        <td className="px-4 py-3 text-gray-400 text-xs max-w-32 truncate">{r.notes || <span className="text-gray-300">–</span>}</td>
+                        <td className="px-4 py-3 text-gray-400 text-xs max-w-32 truncate">{r.notes || <span className="text-gray-400">–</span>}</td>
                         <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
                           {new Date(r.submitted_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                         </td>
@@ -395,6 +397,7 @@ export default function AdminPage() {
 
         <DeleteSurvey surveyId={surveyId} adminToken={adminToken} count={responses.length} onDeleted={() => setDeleted(true)} />
       </div>
+      <LegalLinks className="pb-8 px-4" />
     </div>
   )
 }
