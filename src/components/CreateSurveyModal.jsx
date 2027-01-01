@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { nanoid } from 'nanoid'
 import { supabase } from '../lib/supabase'
+import { ACCENT } from '../lib/theme'
 
-const ACCENT = '#1D9E75'
 
 function CopyLine({ label, value, hint }) {
   const [copied, setCopied] = useState(false)
@@ -15,7 +15,7 @@ function CopyLine({ label, value, hint }) {
     <div className="mb-4">
       <div className="flex items-center justify-between mb-1">
         <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{label}</span>
-        {hint && <span className="text-xs text-orange-600 font-medium">{hint}</span>}
+        {hint && <span className="text-xs text-amber-800 font-medium">{hint}</span>}
       </div>
       <div className="flex gap-2">
         <input
@@ -25,14 +25,14 @@ function CopyLine({ label, value, hint }) {
         />
         <button
           onClick={handleCopy}
-          className="px-3 py-2 rounded-lg text-xs font-semibold border transition-colors flex-shrink-0"
+          className="btn btn-sm btn-secondary flex-shrink-0"
           style={{
-            borderColor: copied ? ACCENT : '#d1d5db',
-            color: copied ? ACCENT : '#374151',
-            backgroundColor: copied ? '#f0fdf6' : 'white',
+            borderColor: copied ? ACCENT : '#DDD0BD',
+            color: copied ? ACCENT : '#453A30',
+            backgroundColor: copied ? '#EDF3EA' : 'white',
           }}
         >
-          {copied ? '✅' : '📋 Kopieren'}
+          {copied ? 'Kopiert' : 'Kopieren'}
         </button>
       </div>
     </div>
@@ -49,7 +49,7 @@ function buildMailto({ eventName, participantUrl, adminUrl }) {
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
 
-const inputCls = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2'
+const inputCls = 'w-full border border-gray-300 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2'
 
 export default function CreateSurveyModal({ onClose }) {
   const [eventName, setEventName] = useState('')
@@ -114,7 +114,7 @@ export default function CreateSurveyModal({ onClose }) {
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Neue Umfrage erstellen</h2>
+            <h2 className="text-lg font-display text-gray-900">Neue Umfrage erstellen</h2>
             <p className="text-sm text-gray-400 mt-0.5">Deine Gäste füllen direkt online aus</p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none font-light">✕</button>
@@ -139,7 +139,7 @@ export default function CreateSurveyModal({ onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Event-Datum <span className="text-red-400">*</span>
+                    Event-Datum <span className="text-red-700">*</span>
                   </label>
                   <input
                     type="date"
@@ -151,7 +151,7 @@ export default function CreateSurveyModal({ onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Uhrzeit Vorspeise <span className="text-red-400">*</span>
+                    Uhrzeit Vorspeise <span className="text-red-700">*</span>
                   </label>
                   <input
                     type="text"
@@ -164,30 +164,29 @@ export default function CreateSurveyModal({ onClose }) {
               </div>
 
               {error && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                <div className="notice notice-error mb-4">
                   {error}
                 </div>
               )}
 
               <div className="flex gap-3">
-                <button onClick={onClose} className="flex-1 py-3 rounded-xl font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50 transition-colors text-sm">
+                <button onClick={onClose} className="btn btn-secondary flex-1">
                   Abbrechen
                 </button>
                 <button
                   onClick={handleCreate}
                   disabled={loading}
-                  className="flex-1 py-3 rounded-xl font-semibold text-white text-sm transition-opacity disabled:opacity-50"
-                  style={{ backgroundColor: ACCENT }}
+                  className="btn btn-primary flex-1"
                 >
-                  {loading ? '⏳ Erstelle…' : '✨ Umfrage erstellen'}
+                  {loading ? 'Erstelle…' : 'Umfrage erstellen'}
                 </button>
               </div>
             </>
           ) : (
             <>
-              <div className="mb-5 p-4 rounded-xl border border-green-200 bg-green-50">
-                <p className="text-sm font-semibold text-green-800 mb-0.5">🎉 Umfrage erstellt!</p>
-                <p className="text-xs text-green-700">
+              <div className="notice mb-5">
+                <p className="text-sm font-semibold text-accent mb-0.5">Umfrage erstellt!</p>
+                <p>
                   {result.eventName ? `„${result.eventName}"` : 'Deine Umfrage'} ist bereit. Teile den Teilnehmer-Link mit deinen Gästen.
                 </p>
               </div>
@@ -199,26 +198,25 @@ export default function CreateSurveyModal({ onClose }) {
               <CopyLine
                 label="Admin-Link (nur für dich!)"
                 value={result.adminUrl}
-                hint="⚠️ Nicht weitergeben"
+                hint="Nicht weitergeben"
               />
 
               <a
                 href={buildMailto(result)}
-                className="block w-full mb-4 py-2.5 rounded-xl text-sm font-semibold text-center text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors"
+                className="btn btn-sm btn-secondary w-full mb-4"
               >
-                ✉️ Admin-Link an mich mailen
+                Admin-Link an mich mailen
               </a>
 
-              <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                <p className="text-xs text-amber-800 leading-relaxed">
+              <div className="notice notice-warn mt-2">
+                <p className="leading-relaxed">
                   <strong>Wichtig:</strong> Speichere den Admin-Link jetzt – er wird nur einmal angezeigt! Über diesen Link kannst du alle Anmeldungen sehen und den Dinner-Plan erstellen.
                 </p>
               </div>
 
               <button
                 onClick={onClose}
-                className="mt-5 w-full py-3 rounded-xl font-semibold text-white text-sm"
-                style={{ backgroundColor: ACCENT }}
+                className="btn btn-primary mt-5 w-full"
               >
                 Fertig
               </button>

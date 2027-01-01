@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import LegalLinks from '../components/LegalLinks'
+import { ACCENT } from '../lib/theme'
 
-const ACCENT = '#1D9E75'
 
 // ── Translations ──────────────────────────────────────────────────────────────
 const T = {
@@ -16,16 +16,18 @@ const T = {
     submitted: 'Eure Anmeldung ist eingegangen.',
     submittedSub: 'Wir freuen uns auf euch!',
     submittedEvent: name => `Wir freuen uns auf euch beim „${name}"!`,
-    planNote: '✅ Ihr werdet rechtzeitig euren persönlichen Dinner-Plan erhalten.',
-    title: 'Running Dinner – Anmeldung',
-    introText: 'Fülle das Formular aus, um euch für das Running Dinner anzumelden. Alle Felder mit * sind Pflichtfelder.',
-    howTitle: 'So funktioniert das Running Dinner:',
+    planNote: 'Ihr werdet rechtzeitig euren persönlichen Dinner-Plan erhalten.',
+    invite: 'Ihr seid eingeladen',
+    fallbackTitle: 'Running Dinner',
+    introText: 'Ihr kocht einen Gang für etwa 6 Personen und seid für die anderen Gänge zu Gast. Eure Anmeldung ist verbindlich.',
+    howTitle: 'So läuft der Abend ab',
+    requiredNote: 'Felder mit * sind Pflichtfelder.',
     howItems: [
-      '🍽️ Ihr nehmt zu zweit oder zu dritt teil und bereitet eine Vorspeise, Hauptspeise oder Nachspeise zu, meist für etwa 6 Personen. Welchen Gang und für wie viele, steht später in eurem Plan.',
-      '👥 Pro Gang essen meist 3 Gruppen gemeinsam.',
-      '🔄 Die Gruppen werden nach jedem Gang neu gemischt – jeder Gang findet also an einem anderen Ort und mit anderen Personen statt.',
-      '🍰 Die Nachspeise gibt es an einem gemeinsamen Ort für alle oder wieder in kleinen Gruppen. Auch das steht in eurem Plan.',
-      '⚠️ Mit dem Ausfüllen des Formulars gebt ihr eine verbindliche Zusage zur Teilnahme ab.',
+      'Ihr nehmt zu zweit oder zu dritt teil und bereitet eine Vorspeise, Hauptspeise oder Nachspeise zu, meist für etwa 6 Personen. Welchen Gang und für wie viele, steht später in eurem Plan.',
+      'Pro Gang essen meist 3 Gruppen gemeinsam.',
+      'Die Gruppen werden nach jedem Gang neu gemischt – jeder Gang findet also an einem anderen Ort und mit anderen Personen statt.',
+      'Die Nachspeise gibt es an einem gemeinsamen Ort für alle oder wieder in kleinen Gruppen. Auch das steht in eurem Plan.',
+      'Mit dem Ausfüllen des Formulars gebt ihr eine verbindliche Zusage zur Teilnahme ab.',
     ],
     names: 'Eure Namen',
     namesPlaceholder: 'z.B. Tim & Anna',
@@ -48,9 +50,9 @@ const T = {
     phone2Placeholder: '0172 87654321',
     diet: 'Ernährung',
     dietOptions: [
-      { val: 'omnivor',     emoji: '🥩', label: 'Omnivor',     desc: 'Alles' },
-      { val: 'vegetarisch', emoji: '🥦', label: 'Vegetarisch', desc: 'Kein Fleisch' },
-      { val: 'vegan',       emoji: '🌱', label: 'Vegan',       desc: 'Pflanzlich' },
+      { val: 'omnivor', label: 'Omnivor',     desc: 'Alles' },
+      { val: 'vegetarisch', label: 'Vegetarisch', desc: 'Kein Fleisch' },
+      { val: 'vegan', label: 'Vegan',       desc: 'Pflanzlich' },
     ],
     allergies: 'Allergien oder Unverträglichkeiten',
     allergiesPlaceholder: 'z.B. Laktose, Nüsse, Gluten',
@@ -80,8 +82,8 @@ const T = {
     consent: 'Ich willige ein, dass unsere Angaben, auch zu Ernährung und Allergien, zur Planung dieses Running Dinners gespeichert und genutzt werden. Die anderen Personen in meiner Gruppe sind damit einverstanden.',
     consentDetails: 'Alle Angaben sehen die Organisierenden und der Betreiber dieser Website. Gruppen, die ihr besucht oder die euch besuchen, können eure Adresse und euer Klingelschild erfahren. Wer für euch kocht, erfährt eure Allergien. Ihr könnt die Einwilligung jederzeit bei den Organisierenden widerrufen.',
     errorConsent: 'Bitte stimme der Nutzung eurer Angaben zu. Ohne Einwilligung ist keine Anmeldung möglich.',
-    submitBtn: '✅ Jetzt verbindlich anmelden',
-    submitting: '⏳ Wird gespeichert…',
+    submitBtn: 'Jetzt verbindlich anmelden',
+    submitting: 'Wird gespeichert…',
     privacy: 'Datenschutz',
   },
   en: {
@@ -93,16 +95,18 @@ const T = {
     submitted: 'Your registration has been received.',
     submittedSub: 'We look forward to seeing you!',
     submittedEvent: name => `We look forward to seeing you at "${name}"!`,
-    planNote: '✅ You will receive your personal dinner plan in due time.',
-    title: 'Running Dinner – Registration',
-    introText: 'Fill in the form to register for the Running Dinner. All fields marked with * are required.',
-    howTitle: 'How the Running Dinner works:',
+    planNote: 'You will receive your personal dinner plan in due time.',
+    invite: 'You are invited',
+    fallbackTitle: 'Running Dinner',
+    introText: 'You cook one course for about 6 people and are a guest for the other courses. Your registration is binding.',
+    howTitle: 'How the evening works',
+    requiredNote: 'Fields marked with * are required.',
     howItems: [
-      '🍽️ You take part as a group of two or three and prepare a starter, main course or dessert, usually for about 6 people. Your plan will tell you which course and for how many.',
-      '👥 Usually 3 groups eat together per course.',
-      '🔄 Groups are reshuffled after each course – so each course takes place at a different location with different people.',
-      '🍰 Dessert is either at one shared location for everyone or in small groups again. Your plan will tell you.',
-      '⚠️ By submitting this form, you make a binding commitment to participate.',
+      'You take part as a group of two or three and prepare a starter, main course or dessert, usually for about 6 people. Your plan will tell you which course and for how many.',
+      'Usually 3 groups eat together per course.',
+      'Groups are reshuffled after each course – so each course takes place at a different location with different people.',
+      'Dessert is either at one shared location for everyone or in small groups again. Your plan will tell you.',
+      'By submitting this form, you make a binding commitment to participate.',
     ],
     names: 'Your names',
     namesPlaceholder: 'e.g. Tim & Anna',
@@ -125,9 +129,9 @@ const T = {
     phone2Placeholder: '+49 172 87654321',
     diet: 'Diet',
     dietOptions: [
-      { val: 'omnivor',     emoji: '🥩', label: 'Omnivore',    desc: 'Everything' },
-      { val: 'vegetarisch', emoji: '🥦', label: 'Vegetarian',  desc: 'No meat' },
-      { val: 'vegan',       emoji: '🌱', label: 'Vegan',       desc: 'Plant-based' },
+      { val: 'omnivor', label: 'Omnivore',    desc: 'Everything' },
+      { val: 'vegetarisch', label: 'Vegetarian',  desc: 'No meat' },
+      { val: 'vegan', label: 'Vegan',       desc: 'Plant-based' },
     ],
     allergies: 'Allergies or intolerances',
     allergiesPlaceholder: 'e.g. lactose, nuts, gluten',
@@ -157,8 +161,8 @@ const T = {
     consent: 'I consent to our details, including diet and allergies, being stored and used to plan this Running Dinner. The other people in my group agree to this.',
     consentDetails: 'The organisers and the operator of this website can see all details. Groups you visit, or who visit you, may learn your address and doorbell name. Whoever cooks for you will learn about your allergies. You can withdraw your consent at any time by contacting the organisers.',
     errorConsent: 'Please agree to the use of your details. You cannot register without consent.',
-    submitBtn: '✅ Register now (binding)',
-    submitting: '⏳ Saving…',
+    submitBtn: 'Register now (binding)',
+    submitting: 'Saving…',
     privacy: 'Privacy policy',
   },
 }
@@ -170,7 +174,7 @@ function Field({ label, required, optional, children }) {
       <label className="block text-sm font-semibold text-gray-700 mb-2">
         {label}{' '}
         {required
-          ? <span className="text-red-400">*</span>
+          ? <span className="text-red-700">*</span>
           : <span className="text-gray-400 font-normal">{optional}</span>}
       </label>
       {children}
@@ -179,7 +183,7 @@ function Field({ label, required, optional, children }) {
 }
 
 const inputCls =
-  'w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-green-300'
+  'w-full border border-gray-300 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-accent'
 
 // ── Address block ─────────────────────────────────────────────────────────────
 function AddressBlock({ prefix, form, set, required, t }) {
@@ -188,7 +192,7 @@ function AddressBlock({ prefix, form, set, required, t }) {
       <div className="grid grid-cols-3 gap-3">
         <div className="col-span-2">
           <label className="block text-xs font-semibold text-gray-500 mb-1">
-            {t.street}{required && <span className="text-red-400 ml-0.5">*</span>}
+            {t.street}{required && <span className="text-red-700 ml-0.5">*</span>}
           </label>
           <input type="text" placeholder={t.streetPlaceholder}
             value={form[`${prefix}street`]} onChange={e => set(`${prefix}street`, e.target.value)}
@@ -196,7 +200,7 @@ function AddressBlock({ prefix, form, set, required, t }) {
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-500 mb-1">
-            {t.nr}{required && <span className="text-red-400 ml-0.5">*</span>}
+            {t.nr}{required && <span className="text-red-700 ml-0.5">*</span>}
           </label>
           <input type="text" placeholder={t.nrPlaceholder}
             value={form[`${prefix}housenumber`]} onChange={e => set(`${prefix}housenumber`, e.target.value)}
@@ -206,7 +210,7 @@ function AddressBlock({ prefix, form, set, required, t }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs font-semibold text-gray-500 mb-1">
-            {t.plz}{required && <span className="text-red-400 ml-0.5">*</span>}
+            {t.plz}{required && <span className="text-red-700 ml-0.5">*</span>}
           </label>
           <input type="text" placeholder={t.plzPlaceholder}
             value={form[`${prefix}zip`]} onChange={e => set(`${prefix}zip`, e.target.value)}
@@ -214,7 +218,7 @@ function AddressBlock({ prefix, form, set, required, t }) {
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-500 mb-1">
-            {t.city}{required && <span className="text-red-400 ml-0.5">*</span>}
+            {t.city}{required && <span className="text-red-700 ml-0.5">*</span>}
           </label>
           <input type="text" placeholder={t.cityPlaceholder}
             value={form[`${prefix}city`]} onChange={e => set(`${prefix}city`, e.target.value)}
@@ -223,7 +227,7 @@ function AddressBlock({ prefix, form, set, required, t }) {
       </div>
       <div>
         <label className="block text-xs font-semibold text-gray-500 mb-1">
-          {t.doorbell}{required && <span className="text-red-400 ml-0.5">*</span>}
+          {t.doorbell}{required && <span className="text-red-700 ml-0.5">*</span>}
         </label>
         <input type="text" placeholder={t.doorbellPlaceholder}
           value={form[`${prefix}doorbell`]} onChange={e => set(`${prefix}doorbell`, e.target.value)}
@@ -353,20 +357,10 @@ export default function SurveyPage() {
 
   // ── Event date display helper ─────────────────────────────────────────────
   const eventDateLine = (() => {
-    if (!survey?.event_date && !survey?.time_starter) return null
-    const parts = []
-    if (survey.event_date) {
-      const d = new Date(survey.event_date + 'T12:00:00')
-      parts.push(lang === 'de'
-        ? `am ${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}`
-        : `on ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`)
-    }
-    if (survey.time_starter) {
-      parts.push(lang === 'de'
-        ? `Start um ${survey.time_starter}`
-        : `starting at ${survey.time_starter}`)
-    }
-    return parts.join(' – ')
+    const date = survey?.event_date && new Date(survey.event_date + 'T12:00:00')
+      .toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    const time = survey?.time_starter && (lang === 'de' ? `ab ${survey.time_starter}` : `from ${survey.time_starter.replace(/\s*Uhr$/, '')}`)
+    return [date, time].filter(Boolean).join(', ')
   })()
 
   // ── States ────────────────────────────────────────────────────────────────
@@ -375,7 +369,6 @@ export default function SurveyPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center text-gray-400">
-          <div className="text-4xl mb-3 animate-pulse">🍽️</div>
           <p>{t.loading}</p>
         </div>
       </div>
@@ -386,8 +379,7 @@ export default function SurveyPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <div className="text-5xl mb-4">😕</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">{t.notFound}</h1>
+          <h1 className="text-2xl font-display text-gray-900 mb-3">{t.notFound}</h1>
           <p className="text-gray-500 mb-6">{t.notFoundSub}</p>
           <Link to="/" className="text-sm font-semibold" style={{ color: ACCENT }}>{t.backHome}</Link>
         </div>
@@ -397,15 +389,14 @@ export default function SurveyPage() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-green-50 to-white flex items-center justify-center px-4">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <div className="text-6xl mb-5">🎉</div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-3">{t.thankYou}</h1>
+          <h1 className="text-3xl font-display text-gray-900 mb-3">{t.thankYou}</h1>
           <p className="text-lg text-gray-600 mb-2">{t.submitted}</p>
           <p className="text-gray-400 text-sm">
             {survey?.event_name ? t.submittedEvent(survey.event_name) : t.submittedSub}
           </p>
-          <div className="mt-8 p-4 bg-green-50 border border-green-200 rounded-xl text-sm text-green-800">
+          <div className="notice mt-8">
             {t.planNote}
           </div>
         </div>
@@ -417,48 +408,41 @@ export default function SurveyPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div style={{ backgroundColor: ACCENT }} className="py-10 px-4 text-center text-white">
-        <div className="text-3xl mb-3">🍽️</div>
-        <h1 className="text-2xl font-bold mb-1">{t.title}</h1>
-        {survey?.event_name && (
-          <p className="text-green-100 text-sm mt-1">{survey.event_name}</p>
-        )}
-        {eventDateLine && (
-          <p className="text-green-200 text-xs mt-1">{eventDateLine}</p>
-        )}
+      {/* Header: der Abend selbst steht im Mittelpunkt */}
+      <div className="pt-10 px-4 text-center">
+        <p className="text-gray-500 mb-2">{t.invite}</p>
+        <h1 className="font-display text-3xl sm:text-4xl text-gray-900 max-w-lg mx-auto break-words">{survey?.event_name || t.fallbackTitle}</h1>
+        {eventDateLine && <p className="text-lg text-gray-700 mt-3">{eventDateLine}</p>}
       </div>
 
       {/* Language toggle */}
-      <div className="max-w-lg mx-auto px-4 pt-6 flex justify-end gap-2">
+      <div className="max-w-lg mx-auto px-4 pt-5 flex justify-center gap-2">
         {['de', 'en'].map(l => (
           <button
             key={l}
             onClick={() => setLang(l)}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold border transition-all"
+            className="btn btn-sm btn-secondary"
             style={lang === l
               ? { backgroundColor: ACCENT, color: 'white', borderColor: ACCENT }
-              : { backgroundColor: 'white', color: '#374151', borderColor: '#d1d5db' }}
+              : { backgroundColor: 'white', color: '#453A30', borderColor: '#DDD0BD' }}
           >
-            {l === 'de' ? '🇩🇪 Deutsch' : '🇬🇧 English'}
+            {l === 'de' ? 'Deutsch' : 'English'}
           </button>
         ))}
       </div>
 
       <div className="max-w-lg mx-auto px-4 py-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-8">
 
-          {/* ── Info box ── */}
-          <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-8 space-y-3">
-            <p className="text-sm text-gray-700 leading-relaxed">
-              {t.introText}
-            </p>
-            <p className="text-sm font-semibold text-gray-800">{t.howTitle}</p>
-            <ul className="space-y-2 text-sm text-gray-700 leading-relaxed">
-              {t.howItems.map((item, i) => (
-                <li key={i} className={i === 4 ? 'font-medium text-gray-800' : ''}>{item}</li>
-              ))}
-            </ul>
+          <div className="mb-8">
+            <p className="text-gray-700 leading-relaxed">{t.introText}</p>
+            <details className="mt-3">
+              <summary className="text-sm font-semibold text-accent underline">{t.howTitle}</summary>
+              <ul className="mt-3 space-y-2 text-sm text-gray-700 leading-relaxed list-disc pl-5">
+                {t.howItems.map(item => <li key={item}>{item}</li>)}
+              </ul>
+            </details>
+            <p className="text-sm text-gray-500 mt-3">{t.requiredNote}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -473,20 +457,19 @@ export default function SurveyPage() {
             {/* Gruppengröße */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-3">
-                {t.groupSizeLabel} <span className="text-red-400">*</span>
+                {t.groupSizeLabel} <span className="text-red-700">*</span>
               </label>
               <div className="flex gap-3">
                 {[2, 3].map(n => (
                   <label key={n}
                     className="flex-1 cursor-pointer rounded-xl border-2 p-4 text-center transition-all"
                     style={{
-                      borderColor: form.groupSize === n ? ACCENT : '#e5e7eb',
-                      backgroundColor: form.groupSize === n ? '#f0fdf6' : 'white',
+                      borderColor: form.groupSize === n ? ACCENT : '#DDD0BD',
+                      backgroundColor: form.groupSize === n ? '#EDF3EA' : 'white',
                     }}>
                     <input type="radio" name="groupSize" value={n}
                       checked={form.groupSize === n} onChange={() => set('groupSize', n)}
                       className="sr-only" />
-                    <div className="text-2xl mb-1">{n === 2 ? '👫' : '👨‍👩‍👧'}</div>
                     <div className="text-sm font-semibold text-gray-800">{n === 2 ? t.groupSize2 : t.groupSize3}</div>
                   </label>
                 ))}
@@ -495,8 +478,8 @@ export default function SurveyPage() {
 
             {/* 3. Person (nur wenn 3 Personen) */}
             {form.groupSize === 3 && (
-              <div className="bg-green-50 border border-green-200 rounded-xl p-4 space-y-4">
-                <p className="text-xs font-semibold text-green-800">{t.thirdPerson}</p>
+              <div className="notice space-y-4">
+                <p className="text-sm font-semibold text-gray-800">{t.thirdPerson}</p>
                 <Field label={t.name3} required optional={t.optional}>
                   <input type="text" placeholder={t.name3Placeholder}
                     value={form.name3} onChange={e => set('name3', e.target.value)}
@@ -533,7 +516,7 @@ export default function SurveyPage() {
             </div>
 
             {/* Handynummern */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label={t.phone1} required optional={t.optional}>
                 <input type="tel" placeholder={t.phone1Placeholder}
                   value={form.phone1} onChange={e => set('phone1', e.target.value)}
@@ -555,14 +538,13 @@ export default function SurveyPage() {
                     key={opt.val}
                     className="cursor-pointer rounded-xl border-2 p-3 text-center transition-all"
                     style={{
-                      borderColor: form.diet === opt.val ? ACCENT : '#e5e7eb',
-                      backgroundColor: form.diet === opt.val ? '#f0fdf6' : 'white',
+                      borderColor: form.diet === opt.val ? ACCENT : '#DDD0BD',
+                      backgroundColor: form.diet === opt.val ? '#EDF3EA' : 'white',
                     }}
                   >
                     <input type="radio" name="diet" value={opt.val}
                       checked={form.diet === opt.val} onChange={() => set('diet', opt.val)}
                       className="sr-only" />
-                    <div className="text-xl mb-1">{opt.emoji}</div>
                     <div className="text-xs font-semibold text-gray-800">{opt.label}</div>
                     <div className="text-xs text-gray-400">{opt.desc}</div>
                   </label>
@@ -581,7 +563,7 @@ export default function SurveyPage() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-sm font-semibold text-gray-700">{t.addr1Title}</span>
-                <span className="text-red-400 text-sm">*</span>
+                <span className="text-red-700 text-sm">*</span>
               </div>
               <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                 <AddressBlock prefix="a1" form={form} set={set} required={true} t={t} />
@@ -608,7 +590,7 @@ export default function SurveyPage() {
 
             {/* Einwilligung */}
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
-              <p className="text-sm font-semibold text-gray-700 mb-2">{t.consentTitle} <span className="text-red-400">*</span></p>
+              <p className="text-sm font-semibold text-gray-700 mb-2">{t.consentTitle} <span className="text-red-700">*</span></p>
               <label className="flex items-start gap-3 cursor-pointer">
                 <input type="checkbox" checked={form.consent} onChange={e => set('consent', e.target.checked)}
                   className="mt-0.5 w-5 h-5 flex-shrink-0" style={{ accentColor: ACCENT }} />
@@ -621,14 +603,13 @@ export default function SurveyPage() {
             </div>
 
             {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+              <div className="notice notice-error">{error}</div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 rounded-xl font-bold text-white text-base transition-opacity disabled:opacity-50"
-              style={{ backgroundColor: ACCENT }}
+              className="btn btn-primary w-full"
             >
               {loading ? t.submitting : t.submitBtn}
             </button>

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import Footer from '../components/Footer'
+import Logo from '../components/Logo'
 
-const ACCENT = '#1D9E75'
 
 // Angaben nach § 5 DDG. Anschrift und Telefon stehen absichtlich nicht im öffentlichen Code,
 // sondern in den Umgebungsvariablen bei Vercel (siehe SETUP.md). Fehlt die Anschrift,
@@ -21,21 +21,18 @@ function Angabe({ wert, platzhalter }) {
 export default function ImpressumPage() {
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+      <nav className="sticky top-0 z-50 bg-white border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-gray-900">
-            <span style={{ color: ACCENT }}>🍽️</span>
-            <span>Running Dinner</span>
-          </Link>
-          <Link to="/" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">← Zurück zur Startseite</Link>
+          <Logo />
+          <Link to="/" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">← Startseite</Link>
         </div>
       </nav>
 
       <main className="w-full max-w-3xl mx-auto px-4 py-16 flex-1 text-gray-700 leading-relaxed space-y-10">
-        <h1 className="text-4xl font-bold text-gray-900">Impressum</h1>
+        <h1 className="text-4xl font-display text-gray-900">Impressum</h1>
 
         <section>
-          <h2 className="text-xl font-bold text-gray-900 mb-3">Angaben gemäß § 5 DDG</h2>
+          <h2 className="text-xl font-display text-gray-900 mb-3">Angaben gemäß § 5 DDG</h2>
           <address className="not-italic">
             {ANBIETER.name}<br />
             <Angabe wert={ANBIETER.strasse} platzhalter="Straße und Hausnummer" /><br />
@@ -44,9 +41,9 @@ export default function ImpressumPage() {
         </section>
 
         <section>
-          <h2 className="text-xl font-bold text-gray-900 mb-3">Kontakt</h2>
+          <h2 className="text-xl font-display text-gray-900 mb-3">Kontakt</h2>
           <p>
-            E-Mail: <a href={`mailto:${ANBIETER.email}`} className="underline" style={{ color: ACCENT }}>{ANBIETER.email}</a>
+            E-Mail: <a href={`mailto:${ANBIETER.email}`} className="underline text-accent">{ANBIETER.email}</a>
             {ANBIETER.telefon && <><br />Telefon: {ANBIETER.telefon}</>}
           </p>
         </section>

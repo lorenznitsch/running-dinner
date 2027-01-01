@@ -1,16 +1,13 @@
 import { Link } from 'react-router-dom'
 
-const linkCls = 'hover:text-white transition-colors'
+const linkCls = 'hover:text-gray-900 transition-colors'
 
 /** Großer Seitenfuß für Startseite, Gästeseite, Datenschutz und Impressum */
 export default function Footer({ className = '' }) {
   return (
-    <footer className={`bg-gray-900 text-gray-400 py-12 px-4 ${className}`}>
+    <footer className={`bg-gray-100 text-gray-600 py-8 px-4 ${className}`}>
       <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-2 font-bold text-white">
-          <span>🍽️</span>
-          <span>Running Dinner Generator</span>
-        </div>
+        <span className="font-display text-gray-900">Running Dinner Generator</span>
         <div className="flex gap-x-6 gap-y-3 text-sm flex-wrap justify-center">
           <Link to="/fuer-gaeste" className={linkCls}>Für Gäste</Link>
           <Link to="/impressum" className={linkCls}>Impressum</Link>
