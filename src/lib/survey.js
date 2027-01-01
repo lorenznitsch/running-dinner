@@ -89,3 +89,51 @@ export function compareTeams(before, now) {
     changed: now.filter(t => old.has(t.id) && differs(old.get(t.id), t)),
   }
 }
+
+export const emptyDinner = {
+  name: '', date: '', timeStarter: '18:00', timeMain: '19:30', timeDessert: '21:00',
+  contact: '', dessertMode: '', dessertAddress: '', dessertDoorbell: '',
+}
+
+export const rowToDinner = survey => ({
+  name: survey.event_name || '',
+  date: survey.event_date || '',
+  timeStarter: toTime(survey.time_starter) || emptyDinner.timeStarter,
+  timeMain: toTime(survey.time_main) || emptyDinner.timeMain,
+  timeDessert: toTime(survey.time_dessert) || emptyDinner.timeDessert,
+  contact: survey.contact || '',
+  dessertMode: survey.dessert_mode || '',
+  dessertAddress: survey.dessert_address || '',
+  dessertDoorbell: survey.dessert_doorbell || '',
+})
+
+export const dinnerToRow = form => {
+  const shared = form.dessertMode === 'shared'
+  return {
+    event_name: form.name.trim() || null,
+    event_date: form.date || null,
+    time_starter: form.timeStarter,
+    time_main: form.timeMain,
+    time_dessert: form.timeDessert,
+    contact: form.contact.trim() || null,
+    dessert_mode: form.dessertMode || null,
+    dessert_address: (shared && form.dessertAddress.trim()) || null,
+    dessert_doorbell: (shared && form.dessertDoorbell.trim()) || null,
+  }
+}
+
+/** Ändert oder entfernt genau eine Zeile. Ohne Berechtigung trifft die Datenbank keine Zeile. */
+async function expectOneRow(query, adminToken) {
+  const { data, error } = await query.select('id').setHeader('x-admin-token', adminToken)
+  if (error) throw new Error(error.message)
+  if (data?.length !== 1) throw new Error('Keine Zeile geändert')
+}
+
+export const updateSurvey = (id, adminToken, row) => expectOneRow(supabase.from('surveys').update(row).eq('id', id), adminToken)
+export const updateResponse = (id, adminToken, row) => expectOneRow(supabase.from('responses').update(row).eq('id', id), adminToken)
+export const deleteResponse = (id, adminToken) => expectOneRow(supabase.from('responses').delete().eq('id', id), adminToken)
+
+/** Straße und Ort der ersten oder zweiten Adresse, leer wenn keine Straße angegeben ist */
+export const formatAddress = (r, n) => r[`street${n}`]
+  ? `${r[`street${n}`]} ${r[`housenumber${n}`] || ''}, ${r[`zip${n}`] || ''} ${r[`city${n}`] || ''}`.trim()
+  : ''

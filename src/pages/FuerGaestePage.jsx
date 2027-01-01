@@ -27,7 +27,7 @@ function GuestExplainer() {
 const STEPS = [
   { title: 'Anmeldung ausfüllen', desc: 'Ihr bekommt einen Link und tragt Namen, Adresse, Ernährung und Allergien ein. Die Anmeldung ist verbindlich.' },
   { title: 'Persönlichen Plan erhalten', desc: 'Vor dem Abend kommt euer Plan per WhatsApp oder E-Mail. Darin steht, wo ihr wann hingeht und was ihr vorbereitet.' },
-  { title: 'Abend genießen', desc: 'Pro Gang esst ihr in einer anderen Wohnung mit zwei anderen Gruppen.' },
+  { title: 'Abend genießen', desc: 'Pro Gang esst ihr in einer anderen Wohnung mit zwei anderen Teams.' },
 ]
 
 function StepByStep() {
@@ -49,7 +49,7 @@ function GuestFAQ() {
     },
     {
       q: 'Werde ich im Vorhinein wissen, wo ich genau hin muss?',
-      a: 'Ja. Ihr erhaltet vor dem Event euren persönlichen Dinner-Plan mit den genauen Adressen für jeden Gang – inklusive Klingelschild und Uhrzeit. So könnt ihr euch entspannt auf den Weg machen.',
+      a: 'Ja. Ihr erhaltet vor dem Abend euren persönlichen Dinner-Plan mit den genauen Adressen für jeden Gang – inklusive Klingelschild und Uhrzeit. So könnt ihr euch entspannt auf den Weg machen.',
     },
     {
       q: 'Für wie viele Personen muss ich einen Gang vorbereiten?',
@@ -57,7 +57,7 @@ function GuestFAQ() {
     },
     {
       q: 'Kann ich mir aussuchen, welchen Gang ich vorbereiten möchte?',
-      a: 'In der Regel nicht – der Gang wird per Los (durch den Algorithmus) zugeteilt. So ist die Verteilung fair und der Abend überraschend. Falls ihr eine starke Präferenz oder Einschränkung habt (z.&nbsp;B. keine Kochgelegenheit für ein Hauptgericht), könnt ihr das im Anmeldeformular unter „Hinweise" angeben. Der Organisator berücksichtigt das nach Möglichkeit.',
+      a: 'In der Regel nicht – der Gang wird zugelost. So ist die Verteilung fair und der Abend überraschend. Könnt ihr einen Gang nicht kochen, zum Beispiel ohne Backofen, wählt ihr ihn in der Anmeldung ab. Das wird nach Möglichkeit berücksichtigt.',
     },
   ]
 
@@ -134,12 +134,12 @@ export default function FuerGaestePage() {
         <section className="py-14 px-4 text-center bg-accent-soft">
           <div className="max-w-xl mx-auto">
             <h2 className="text-2xl font-display text-gray-900 mb-3">Du organisierst ein Running Dinner?</h2>
-            <p className="text-gray-500 mb-6">Mit dem Running Dinner Generator erstellst du Umfrage, Plan und Nachrichten in wenigen Minuten.</p>
+            <p className="text-gray-500 mb-6">Anmeldung, Plan und Nachrichten für alle Teams stehen in wenigen Minuten.</p>
             <Link
               to="/"
               className="btn btn-primary"
             >
-              Zum Generator →
+              Zur Startseite
             </Link>
           </div>
         </section>

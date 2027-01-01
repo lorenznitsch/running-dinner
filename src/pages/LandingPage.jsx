@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import Footer from '../components/Footer'
 import { useState } from 'react'
-import CreateSurveyModal from '../components/CreateSurveyModal'
+import { adminPath, forgetDinner, loadDinners } from '../lib/myDinners'
 import StartButton from '../components/StartButton'
 import CourseTables from '../components/CourseTables'
 import Steps from '../components/Steps'
@@ -24,9 +24,33 @@ function Navbar() {
   )
 }
 
-function Hero() {
-  const [showModal, setShowModal] = useState(false)
+/** Dinner, die in diesem Browser angelegt oder geöffnet wurden */
+function MyDinners() {
+  const [dinners, setDinners] = useState(loadDinners)
+  if (dinners.length === 0) return null
+  return (
+    <section aria-labelledby="my-dinners" className="max-w-xl mx-auto mt-10 bg-white border border-gray-200 rounded-2xl p-5 text-left">
+      <h2 id="my-dinners" className="font-display text-xl text-gray-900">Deine Dinner</h2>
+      <ul className="divide-y divide-gray-100">
+        {dinners.map(d => (
+          <li key={d.id} className="py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-gray-900 break-words">{d.name || 'Running Dinner'}</p>
+              <p className="text-sm text-gray-500">
+                {d.date && `${new Date(`${d.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })} · `}
+                <button onClick={() => setDinners(forgetDinner(d.id))} className="underline hover:text-gray-900">Aus der Liste nehmen</button>
+              </p>
+            </div>
+            <Link to={adminPath(d.id, d.token)} className="btn btn-sm btn-primary flex-shrink-0">Öffnen</Link>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-gray-500">Diese Liste gibt es nur in diesem Browser. „Aus der Liste nehmen“ löscht keine Anmeldungen, du brauchst danach deinen Verwaltungslink.</p>
+    </section>
+  )
+}
 
+function Hero() {
   return (
     <section className="bg-gray-50 pt-14 pb-16 md:py-20 px-4">
       <div className="max-w-3xl mx-auto text-center">
@@ -38,21 +62,11 @@ function Hero() {
           Drei Gänge, drei Wohnungen, lauter neue Leute am Tisch. Du lädst ein, wir verteilen die Teams. Kostenlos und ohne Konto.
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <button
-            onClick={() => setShowModal(true)}
-            className="btn btn-primary"
-          >
-            Umfrage erstellen & starten
-          </button>
-          <Link
-            to="/fuer-gaeste"
-            className="btn btn-secondary"
-          >
-            Infos für Gäste →
-          </Link>
+          <StartButton className="btn btn-primary" />
+          <Link to="/fuer-gaeste" className="btn btn-secondary">Infos für Gäste</Link>
         </div>
+        <MyDinners />
       </div>
-      {showModal && <CreateSurveyModal onClose={() => setShowModal(false)} />}
     </section>
   )
 }
@@ -74,7 +88,7 @@ function Explainer() {
 }
 
 const STEPS = [
-  { title: 'Umfrage erstellen', desc: 'Datum und Uhrzeit eintragen, Link an die Gäste schicken.' },
+  { title: 'Dinner anlegen', desc: 'Datum und Uhrzeiten eintragen, Link an die Gäste schicken.' },
   { title: 'Anmeldungen sammeln', desc: 'Deine Gäste tragen Adresse, Ernährung und Allergien selbst ein.' },
   { title: 'Plan erstellen und verschicken', desc: 'Die Teams werden passend verteilt. Für jedes Team liegt eine fertige Nachricht bereit.' },
 ]
@@ -93,20 +107,24 @@ function HowItWorks() {
 function FAQ() {
   const faqs = [
     {
-      q: 'Was ist ein Running Dinner?',
-      a: 'Beim Running Dinner melden sich Gruppen von je 2–3 Personen an. Das Abendessen wird in drei Gänge aufgeteilt (Vorspeise, Hauptspeise, Nachspeise). Pro Gang essen jeweils 3 Teams zusammen – die Teams werden nach jedem Gang neu gemischt, sodass jeder Gang an einem anderen Ort mit anderen Personen stattfindet. Zur Nachspeise kommen alle gemeinsam an einem Ort zusammen.',
+      q: 'Wie viele Teams brauche ich?',
+      a: 'Am besten mindestens 9 Teams, also 18 Personen. Möglich ist es ab 3 Teams, dann treffen sich einige mehrmals. Nach oben gibt es keine feste Grenze, getestet haben wir bis 60 Teams.',
     },
     {
-      q: 'Werden meine Daten gespeichert?',
-      a: 'Anmeldedaten (Namen, Adressen, E-Mails) werden in einer sicheren Datenbank (Supabase, Server in der EU) gespeichert, damit du als Organisator jederzeit Zugriff hast. Die Daten werden nur für dieses Event genutzt. Mehr dazu in der Datenschutzerklärung.',
+      q: 'Wann sollte ich die Gäste einladen?',
+      a: 'Schicke den Link etwa drei bis vier Wochen vorher herum. Schließe die Anmeldung ungefähr eine Woche vor dem Abend und verschicke dann die Pläne, damit alle in Ruhe einkaufen können.',
     },
     {
-      q: 'Kann ich auch Google Forms verwenden?',
-      a: 'Ja, als Alternative kannst du Anmeldedaten per CSV-Datei importieren. Lade einfach den Generator ohne Umfrage und importiere deine eigene CSV. Für die meisten Fälle empfehlen wir aber die eingebaute Umfrage – einfacher und alles an einem Ort.',
+      q: 'Was ist, wenn ein Team absagt?',
+      a: 'Entferne die Anmeldung auf deiner Verwaltungsseite und erstelle den Plan neu. Hast du die Nachrichten schon verschickt, siehst du bei jedem Team, ob sich sein Plan geändert hat.',
     },
     {
-      q: 'Wie viele Teams sind möglich?',
-      a: 'Der Algorithmus funktioniert am besten mit mindestens 9 Teams (damit 3×3 Gruppen gebildet werden können). Es gibt keine obere Grenze – wir haben es mit bis zu 60 Teams getestet.',
+      q: 'Werden die Daten gespeichert?',
+      a: 'Ja, die Anmeldungen liegen in einer Datenbank in der EU (Supabase), damit du sie jederzeit öffnen kannst. Nach dem Abend kannst du alles selbst löschen. Mehr dazu in der Datenschutzerklärung.',
+    },
+    {
+      q: 'Ich habe schon Anmeldungen, zum Beispiel aus Google Forms. Geht das auch?',
+      a: <>Ja. Exportiere sie als CSV-Datei und <Link to="/tool" className="underline text-accent">lade sie hier hoch</Link>.</>,
     },
   ]
 

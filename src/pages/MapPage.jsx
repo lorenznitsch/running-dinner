@@ -16,7 +16,7 @@ function createSvgIcon(color) {
   return 'data:image/svg+xml;base64,' + btoa(svg)
 }
 
-const LABELS = { starter: 'Vorspeise-Hosts', main: 'Hauptspeise-Hosts', dessert: 'Nachspeise-Hosts', shared: 'Gemeinsamer Ort' }
+const LABELS = { starter: 'Vorspeise', main: 'Hauptspeise', dessert: 'Nachspeise', shared: 'Gemeinsamer Ort' }
 
 /** Liest die Punkte aus dem Link. Ältere Links enthalten nur [lat, lng] ohne Gang. */
 function parsePoints(raw) {
@@ -60,7 +60,6 @@ export default function MapPage() {
       <nav className="bg-white border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
           <Logo />
-          <Link to="/tool" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">Zum Generator →</Link>
         </div>
       </nav>
       <div className="max-w-4xl mx-auto px-4 py-10">
