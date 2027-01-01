@@ -30,21 +30,21 @@ export function buildCalendar(events) {
   ].join('\r\n')
 }
 
-/** Die drei Gänge eines Teams */
-export function buildTeamCalendar(team, config, description) {
+/** Die drei Gänge eines Teams, in der Sprache der Nachrichten */
+export function buildTeamCalendar(team, config, description, { tr, course: courseName }) {
   const shared = config.dessertMode !== 'distributed'
   const event = (course, label, time, minutes) => {
     const host = team.groups[course]?.host
     const own = host?.id === team.id
     return {
-      summary: `Running Dinner: ${label} ${own ? 'bei euch zu Hause' : host ? `bei ${host.names}` : 'alle zusammen'}`,
+      summary: `Running Dinner: ${label} ${own ? tr('bei euch zu Hause', 'at your home') : host ? `${tr('bei', 'at')} ${host.names}` : tr('alle zusammen', 'all together')}`,
       location: host ? host.address : config.dessertAddress,
       date: config.date, time, minutes, description,
     }
   }
   return buildCalendar([
-    event('starter', 'Vorspeise', config.timeStarter, 90),
-    event('main', 'Hauptspeise', config.timeMain, 90),
-    event(shared ? 'shared' : 'dessert', 'Nachspeise', config.timeDessert, 120),
+    event('starter', courseName('starter'), config.timeStarter, 90),
+    event('main', courseName('main'), config.timeMain, 90),
+    event(shared ? 'shared' : 'dessert', courseName('dessert'), config.timeDessert, 120),
   ])
 }

@@ -5,6 +5,7 @@ import { haversineDistance } from '../../lib/dinnerAlgorithm'
 import { berlinTime, fetchTransitLeg } from '../../lib/transit'
 import { escapeHtml } from '../../lib/html'
 import { ACCENT, COURSE, LINE } from '../../lib/theme'
+import { useLang } from '../../lib/i18n'
 
 const ROUTE_COLORS = [
   '#e74c3c','#e67e22','#2ecc71','#3498db','#9b59b6',
@@ -59,6 +60,7 @@ async function fetchTransitRoute(waypoints, config) {
 }
 
 export default function PlanRoutes({ plan, config }) {
+  const { tr, course } = useLang()
   const mapRef         = useRef(null)
   const mapInstanceRef = useRef(null)
   const routeLayersRef = useRef({}) // teamId → L.polyline
@@ -118,7 +120,7 @@ export default function PlanRoutes({ plan, config }) {
           plan.dessertMode === 'distributed' ? plan.teamCoords[team.groups?.dessert?.host?.id] : plan.dessertCoord,
         ]
         if (waypoints.some(p => !p)) {
-          results.push({ team, legs: null, totalKm: null, totalMin: null, error: 'Mindestens eine Adresse wurde nicht gefunden.' })
+          results.push({ team, legs: null, totalKm: null, totalMin: null, error: ['Mindestens eine Adresse wurde nicht gefunden.', 'At least one address was not found.'] })
         } else {
           try {
             const route = mode === 'transit'
@@ -127,7 +129,7 @@ export default function PlanRoutes({ plan, config }) {
             results.push({ team, waypoints, ...route })
           } catch {
             results.push(mode === 'transit'
-              ? { team, waypoints, legs: null, totalKm: null, totalMin: null, error: 'Keine Öffi-Verbindung gefunden. Das passiert außerhalb von Berlin und Brandenburg, bei vergangenen Terminen oder wenn die BVG-Auskunft nicht antwortet.' }
+              ? { team, waypoints, legs: null, totalKm: null, totalMin: null, error: ['Keine Öffi-Verbindung gefunden. Das passiert außerhalb von Berlin und Brandenburg, bei vergangenen Terminen oder wenn die BVG-Auskunft nicht antwortet.', 'No public transport connection found. This happens outside Berlin and Brandenburg, for dates in the past, or when the BVG timetable service does not respond.'] }
               : { team, waypoints, ...straightLineRoute(waypoints) })
           }
         }
@@ -174,26 +176,26 @@ export default function PlanRoutes({ plan, config }) {
     if (plan.dessertMode === 'distributed') {
       const dHost = team.groups?.dessert?.host
       dessertLabel = dHost
-        ? `${dHost.address || dHost.names} (bei ${dHost.names})`
+        ? `${dHost.address || dHost.names} (${tr('bei', 'at')} ${dHost.names})`
         : '?'
     } else {
-      dessertLabel = `${config.dessertAddress || 'Gemeinsamer Ort'} (gemeinsamer Ort)`
+      dessertLabel = `${config.dessertAddress || tr('Gemeinsamer Ort', 'Shared location')} ${tr('(gemeinsamer Ort)', '(shared location)')}`
     }
     return [
       { color: '#6B5D50', label: `Start: ${team.address || team.names}` },
-      { color: COURSE.starter.color, label: `Vorspeise: ${team.groups?.starter?.host?.address || team.groups?.starter?.host?.names || '?'}` },
-      { color: COURSE.main.color, label: `Hauptspeise: ${team.groups?.main?.host?.address || team.groups?.main?.host?.names || '?'}` },
-      { color: COURSE.dessert.color, label: `Nachspeise: ${dessertLabel}` },
+      { color: COURSE.starter.color, label: `${course('starter')}: ${team.groups?.starter?.host?.address || team.groups?.starter?.host?.names || '?'}` },
+      { color: COURSE.main.color, label: `${course('main')}: ${team.groups?.main?.host?.address || team.groups?.main?.host?.names || '?'}` },
+      { color: COURSE.dessert.color, label: `${course('dessert')}: ${dessertLabel}` },
     ]
   }
 
   const legText = (leg) => {
-    if (mode === 'bike') return `${leg.distanceKm} km · ca. ${leg.durationMin} min`
-    if (!leg.departure) return 'Ihr seid schon da'
-    return `los um ${leg.departure} Uhr · ca. ${leg.durationMin} min · ${leg.lines.length > 0 ? leg.lines.join(' → ') : 'zu Fuß'}`
+    if (mode === 'bike') return `${leg.distanceKm} km · ${tr('ca.', 'approx.')} ${leg.durationMin} min`
+    if (!leg.departure) return tr('Ihr seid schon da', 'You are already there')
+    return `${tr(`los um ${leg.departure} Uhr · ca.`, `leave at ${leg.departure} · approx.`)} ${leg.durationMin} min · ${leg.lines.length > 0 ? leg.lines.join(' → ') : tr('zu Fuß', 'on foot')}`
   }
   const measure = r => (mode === 'transit' ? r.totalMin : r.totalKm)
-  const routeText = (km, min) => [km !== null && `${km} km`, min !== null && `ca. ${min} min`].filter(Boolean).join(' · ')
+  const routeText = (km, min) => [km !== null && `${km} km`, min !== null && `${tr('ca.', 'approx.')} ${min} min`].filter(Boolean).join(' · ')
   const validRoutes = (routeData || []).filter(r => r.legs)
   const avgKm  = mode === 'bike' && validRoutes.length > 0 ? Math.round(validRoutes.reduce((s,r) => s + r.totalKm,  0) / validRoutes.length * 10) / 10 : null
   const avgMin = validRoutes.filter(r => r.totalMin !== null).length > 0
@@ -205,8 +207,8 @@ export default function PlanRoutes({ plan, config }) {
   return (
     <div>
       {/* Verkehrsmittel */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4" role="group" aria-label="Verkehrsmittel">
-        {[{ id: 'bike', label: 'Fahrrad' }, { id: 'transit', label: 'Öffis' }].map(m => (
+      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4" role="group" aria-label={tr('Verkehrsmittel', 'Means of transport')}>
+        {[{ id: 'bike', label: tr('Fahrrad', 'Bike') }, { id: 'transit', label: tr('Öffis', 'Public transport') }].map(m => (
           <button key={m.id} onClick={() => setMode(m.id)} aria-pressed={mode === m.id}
             className="flex-1 py-2 px-3 rounded-lg text-sm font-semibold transition-all"
             style={mode === m.id ? { backgroundColor: 'white', color: '#2E2620', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' } : { color: '#54483D' }}>
@@ -217,11 +219,11 @@ export default function PlanRoutes({ plan, config }) {
 
       {loading && (
         <div className="notice mb-4">
-          <p className="text-sm font-semibold text-gray-900 mb-2">{mode === 'transit' ? 'Öffi-Verbindungen' : 'Fahrrad-Routen'} werden berechnet… ({progress.done}/{progress.total} Teams)</p>
+          <p className="text-sm font-semibold text-gray-900 mb-2">{mode === 'transit' ? tr('Öffi-Verbindungen werden berechnet…', 'Finding public transport connections…') : tr('Fahrrad-Routen werden berechnet…', 'Calculating bike routes…')} ({progress.done}/{progress.total} {tr('Teams', 'teams')})</p>
           <div className="w-full bg-gray-200 rounded-full h-2">
             <div className="h-2 rounded-full transition-all" style={{ width: `${progress.total > 0 ? progress.done / progress.total * 100 : 0}%`, backgroundColor: ACCENT }} />
           </div>
-          <p className="text-xs text-gray-500 mt-1">{mode === 'transit' ? 'Fahrplanauskunft der BVG (Berlin und Brandenburg) · ca. 3 Sek. pro Team' : 'Routenberechnung mit OSRM · ca. 1 Sek. pro Team'}</p>
+          <p className="text-xs text-gray-500 mt-1">{mode === 'transit' ? tr('Fahrplanauskunft der BVG (Berlin und Brandenburg) · ca. 3 Sek. pro Team', 'BVG timetable service (Berlin and Brandenburg) · approx. 3 sec. per team') : tr('Routenberechnung mit OSRM · ca. 1 Sek. pro Team', 'Routes by OSRM · approx. 1 sec. per team')}</p>
         </div>
       )}
 
@@ -229,9 +231,9 @@ export default function PlanRoutes({ plan, config }) {
       {routeData && !loading && (
         <div className="mb-4">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <span className="text-xs text-gray-500 font-semibold">Teams einblenden:</span>
-            <button onClick={() => setAllVisible(true)}  className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50">Alle</button>
-            <button onClick={() => setAllVisible(false)} className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50">Keine</button>
+            <span className="text-xs text-gray-500 font-semibold">{tr('Teams einblenden:', 'Show teams:')}</span>
+            <button onClick={() => setAllVisible(true)}  className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50">{tr('Alle', 'All')}</button>
+            <button onClick={() => setAllVisible(false)} className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50">{tr('Keine', 'None')}</button>
             {routeData.map(({ team }, idx) => {
               const color = ROUTE_COLORS[idx % ROUTE_COLORS.length]
               return (
@@ -250,7 +252,7 @@ export default function PlanRoutes({ plan, config }) {
       <div className="relative rounded-2xl overflow-hidden border border-gray-200 mb-5" style={{ height: 320 }}>
         {loading && !routeData && (
           <div className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center">
-            <p className="text-sm text-gray-400">Karte wird geladen…</p>
+            <p className="text-sm text-gray-400">{tr('Karte wird geladen…', 'Loading map…')}</p>
           </div>
         )}
         <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
@@ -260,9 +262,9 @@ export default function PlanRoutes({ plan, config }) {
       {routeData && validRoutes.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-5">
           {[
-            { label: mode === 'transit' ? 'Ø Fahrzeit' : 'Ø Strecke', val: routeText(avgKm, avgMin) },
-            { label: 'Längste', val: maxR ? `${maxR.team.names.split('&')[0].trim()}: ${routeText(maxR.totalKm, maxR.totalMin)}` : '—' },
-            { label: 'Kürzeste', val: minR ? `${minR.team.names.split('&')[0].trim()}: ${routeText(minR.totalKm, minR.totalMin)}` : '—' },
+            { label: mode === 'transit' ? tr('Ø Fahrzeit', 'Avg. travel time') : tr('Ø Strecke', 'Avg. distance'), val: routeText(avgKm, avgMin) },
+            { label: tr('Längste', 'Longest'), val: maxR ? `${maxR.team.names.split('&')[0].trim()}: ${routeText(maxR.totalKm, maxR.totalMin)}` : '—' },
+            { label: tr('Kürzeste', 'Shortest'), val: minR ? `${minR.team.names.split('&')[0].trim()}: ${routeText(minR.totalKm, minR.totalMin)}` : '—' },
           ].map(({ label, val }) => (
             <div key={label} className="bg-gray-50 rounded-xl p-3 text-center border border-gray-100">
               <p className="text-xs text-gray-400 mb-1">{label}</p>
@@ -273,7 +275,7 @@ export default function PlanRoutes({ plan, config }) {
       )}
 
       {/* Speed hint */}
-      {routeData && <p className="text-xs text-gray-400 text-center mb-4">{mode === 'transit' ? 'Verbindungen laut Fahrplan, Ankunft jeweils zum Beginn des Gangs. Fußwege sind enthalten. Die Linien auf der Karte sind Luftlinien.' : 'Fahrtzeiten basieren auf ca. 13 km/h (Stadtfahrrad). Die Strecke folgt dem Straßennetz für Autos, Radwege können abweichen.'}</p>}
+      {routeData && <p className="text-xs text-gray-400 text-center mb-4">{mode === 'transit' ? tr('Verbindungen laut Fahrplan, Ankunft jeweils zum Beginn des Gangs. Fußwege sind enthalten. Die Linien auf der Karte sind Luftlinien.', 'Connections according to the timetable, arriving at the start of each course. Walking is included. The lines on the map are straight lines.') : tr('Fahrtzeiten basieren auf ca. 13 km/h (Stadtfahrrad). Die Strecke folgt dem Straßennetz für Autos, Radwege können abweichen.', 'Times are based on approx. 13 km/h (city bike). Routes follow the road network for cars, cycle paths may differ.')}</p>}
 
       {/* Per-team cards */}
       {routeData && (
@@ -289,10 +291,10 @@ export default function PlanRoutes({ plan, config }) {
                   {legs && (
                     <span className="text-xs font-bold" style={{ color: ACCENT }}>{routeText(totalKm, totalMin)}</span>
                   )}
-                  {fallback && <span className="text-xs text-amber-800">(Luftlinie)</span>}
+                  {fallback && <span className="text-xs text-amber-800">{tr('(Luftlinie)', '(straight line)')}</span>}
                 </div>
                 {error ? (
-                  <p className="text-xs text-gray-400">{error}</p>
+                  <p className="text-xs text-gray-400">{tr(...error)}</p>
                 ) : legs ? (
                   <div className="space-y-0.5">
                     {labels.map((wp, i) => (
@@ -313,7 +315,7 @@ export default function PlanRoutes({ plan, config }) {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-gray-400">Adresse nicht gefunden</p>
+                  <p className="text-xs text-gray-400">{tr('Adresse nicht gefunden', 'Address not found')}</p>
                 )}
               </div>
             )

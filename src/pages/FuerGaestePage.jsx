@@ -1,21 +1,24 @@
 import { Link } from 'react-router-dom'
+import { GUEST_FAQS_EN } from '../content/faqEn'
 import Faq from '../components/Faq'
 import Footer from '../components/Footer'
 import StartButton from '../components/StartButton'
 import CourseTables from '../components/CourseTables'
 import Steps from '../components/Steps'
+import LanguageSwitch from '../components/LanguageSwitch'
 import Logo from '../components/Logo'
+import { useLang } from '../lib/i18n'
 
 
 function GuestExplainer() {
+  const { tr } = useLang()
   return (
     <section className="py-14 md:py-20 px-4 bg-white">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-10">
-          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">So läuft ein Running Dinner ab</h2>
+          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">{tr('So läuft ein Running Dinner ab', 'How a Running Dinner works')}</h2>
           <p className="text-gray-500 text-lg max-w-2xl mx-auto leading-relaxed">
-            Ihr seid zu zweit oder zu dritt ein Team. Einen Gang kocht ihr selbst, für die anderen seid ihr eingeladen.
-            Nach jedem Gang mischt sich die Runde neu.
+            {tr('Ihr seid zu zweit oder zu dritt ein Team. Einen Gang kocht ihr selbst, für die anderen seid ihr eingeladen. Nach jedem Gang mischt sich die Runde neu.', 'You are a team of two or three. You cook one course yourselves and are invited for the others. After each course, the groups are mixed again.')}
           </p>
         </div>
         <CourseTables />
@@ -25,17 +28,18 @@ function GuestExplainer() {
 }
 
 const STEPS = [
-  { title: 'Anmeldung ausfüllen', desc: 'Ihr bekommt einen Link und tragt Namen, Adresse, Ernährung und Allergien ein. Die Anmeldung ist verbindlich.' },
-  { title: 'Persönlichen Plan erhalten', desc: 'Vor dem Abend kommt euer Plan per WhatsApp oder E-Mail. Darin steht, wo ihr wann hingeht und was ihr vorbereitet.' },
-  { title: 'Abend genießen', desc: 'Pro Gang esst ihr in einer anderen Wohnung mit zwei anderen Teams.' },
+  { title: 'Anmeldung ausfüllen', desc: 'Ihr bekommt einen Link und tragt Namen, Adresse, Ernährung und Allergien ein. Die Anmeldung ist verbindlich.', en: { title: 'Fill in the registration', desc: 'You get a link and enter your names, address, diet and allergies. Your registration is binding.' } },
+  { title: 'Persönlichen Plan erhalten', desc: 'Vor dem Abend kommt euer Plan per WhatsApp oder E-Mail. Darin steht, wo ihr wann hingeht und was ihr vorbereitet.', en: { title: 'Get your personal plan', desc: 'Before the evening, your plan arrives by WhatsApp or email. It tells you where to go, when, and what to prepare.' } },
+  { title: 'Abend genießen', desc: 'Pro Gang esst ihr in einer anderen Wohnung mit zwei anderen Teams.', en: { title: 'Enjoy the evening', desc: 'For each course you eat in a different home with two other teams.' } },
 ]
 
 function StepByStep() {
+  const { tr } = useLang()
   return (
     <section className="py-14 md:py-20 px-4 bg-gray-50">
       <div className="max-w-5xl mx-auto">
-        <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-10 text-center">Schritt für Schritt</h2>
-        <Steps steps={STEPS} />
+        <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-10 text-center">{tr('Schritt für Schritt', 'Step by step')}</h2>
+        <Steps steps={tr(STEPS, STEPS.map(s => s.en))} />
       </div>
     </section>
   )
@@ -124,6 +128,7 @@ const FAQS = [
 ]
 
 export default function FuerGaestePage() {
+  const { tr } = useLang()
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navbar */}
@@ -131,7 +136,8 @@ export default function FuerGaestePage() {
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
           <Logo />
           <div className="flex items-center gap-4">
-            <Link to="/fuer-gaeste" className="hidden sm:block text-sm font-semibold text-accent">Für Gäste</Link>
+            <Link to="/fuer-gaeste" className="hidden sm:block text-sm font-semibold text-accent">{tr('Für Gäste', 'For guests')}</Link>
+            <LanguageSwitch />
             <StartButton />
           </div>
         </div>
@@ -141,11 +147,11 @@ export default function FuerGaestePage() {
       <section className="bg-gray-50 py-14 md:py-20 px-4 text-center">
         <div className="max-w-3xl mx-auto">
           <h1 className="text-4xl md:text-5xl font-display text-gray-900 leading-tight mb-6">
-            Alles, was du als<br />
-            <span className="text-accent">Gast wissen musst.</span>
+            {tr('Alles, was du als', 'Everything you need')}<br />
+            <span className="text-accent">{tr('Gast wissen musst.', 'to know as a guest.')}</span>
           </h1>
           <p className="text-xl text-gray-500 max-w-xl mx-auto leading-relaxed">
-            Du wurdest zu einem Running Dinner eingeladen? Hier erfährst du, wie der Abend abläuft und was du erwartest.
+            {tr('Du wurdest zu einem Running Dinner eingeladen? Hier erfährst du, wie der Abend abläuft und was dich erwartet.', 'You have been invited to a Running Dinner? Here you can find out how the evening works and what to expect.')}
           </p>
         </div>
       </section>
@@ -153,20 +159,20 @@ export default function FuerGaestePage() {
       <main className="flex-1">
         <GuestExplainer />
         <StepByStep />
-        <Faq title="Häufige Fragen von Gästen" groups={FAQS}>
-          Deine Frage ist nicht dabei? Frag die Person, die dich eingeladen hat.
+        <Faq title={tr('Häufige Fragen von Gästen', 'Frequently asked questions from guests')} groups={tr(FAQS, GUEST_FAQS_EN)}>
+          {tr('Deine Frage ist nicht dabei? Frag die Person, die dich eingeladen hat.', 'Your question isn’t here? Ask the person who invited you.')}
         </Faq>
 
         {/* CTA */}
         <section className="py-14 px-4 text-center bg-accent-soft">
           <div className="max-w-xl mx-auto">
-            <h2 className="text-2xl font-display text-gray-900 mb-3">Du organisierst ein Running Dinner?</h2>
-            <p className="text-gray-500 mb-6">Anmeldung, Plan und Nachrichten für alle Teams stehen in wenigen Minuten.</p>
+            <h2 className="text-2xl font-display text-gray-900 mb-3">{tr('Du organisierst ein Running Dinner?', 'Are you organising a Running Dinner?')}</h2>
+            <p className="text-gray-500 mb-6">{tr('Anmeldung, Plan und Nachrichten für alle Teams stehen in wenigen Minuten.', 'Registration, plan and messages for all teams are ready in a few minutes.')}</p>
             <Link
               to="/"
               className="btn btn-primary"
             >
-              Zur Startseite
+              {tr('Zur Startseite', 'Go to home page')}
             </Link>
           </div>
         </section>

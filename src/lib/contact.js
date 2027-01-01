@@ -17,8 +17,8 @@ export const teamNumbers = team =>
 
 export const whatsAppLink = (number, text) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`
 
-export function mailLink(team, text) {
+export function mailLink(team, text, { tr }) {
   const [to, ...cc] = [team.email, team.email2, team.email3].filter(Boolean).map(encodeURIComponent)
   if (!to) return ''
-  return `mailto:${to}?subject=${encodeURIComponent('Euer Plan für das Running Dinner')}${cc.length > 0 ? `&cc=${cc.join(',')}` : ''}&body=${encodeURIComponent(text.replace(/\n/g, '\r\n'))}`
+  return `mailto:${to}?subject=${encodeURIComponent(tr('Euer Plan für das Running Dinner', 'Your plan for the Running Dinner'))}${cc.length > 0 ? `&cc=${cc.join(',')}` : ''}&body=${encodeURIComponent(text.replace(/\n/g, '\r\n'))}`
 }
