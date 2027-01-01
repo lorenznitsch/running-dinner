@@ -33,6 +33,11 @@ Damit das deployete Projekt auf Supabase zugreifen kann:
 |------|------|
 | `VITE_SUPABASE_URL` | `https://ynhyjwenzfkghuvmznfc.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | `sb_publishable_DX87MftPAbZqD0QwQcPdFg_-Q6g0JPc` |
+| `VITE_IMPRESSUM_STRASSE` | deine Straße und Hausnummer |
+| `VITE_IMPRESSUM_ORT` | deine PLZ und dein Ort |
+| `VITE_IMPRESSUM_TELEFON` | deine Telefonnummer (optional) |
+
+   Die Impressum-Angaben erscheinen auf `/impressum`. Trage sie nur hier ein, nicht im Code, denn das Repository ist öffentlich.
 
 5. Klicke **Save**
 6. Gehe zu **Deployments** → klicke auf das neueste Deployment → **Redeploy**

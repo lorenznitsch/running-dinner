@@ -3,13 +3,15 @@ import Footer from '../components/Footer'
 
 const ACCENT = '#1D9E75'
 
-// Angaben nach § 5 DDG. Felder mit null sind noch offen und erscheinen gelb als Platzhalter.
+// Angaben nach § 5 DDG. Anschrift und Telefon stehen absichtlich nicht im öffentlichen Code,
+// sondern in den Umgebungsvariablen bei Vercel (siehe SETUP.md). Fehlt die Anschrift,
+// erscheint ein gelber Platzhalter; ohne Telefonnummer entfällt die Zeile.
 const ANBIETER = {
   name: 'Lorenz Nitsch',
-  strasse: null,
-  ort: null,
+  strasse: import.meta.env.VITE_IMPRESSUM_STRASSE,
+  ort: import.meta.env.VITE_IMPRESSUM_ORT,
   email: 'lorenz_nitsch@hotmail.de',
-  telefon: null,
+  telefon: import.meta.env.VITE_IMPRESSUM_TELEFON,
 }
 
 function Angabe({ wert, platzhalter }) {
@@ -44,8 +46,8 @@ export default function ImpressumPage() {
         <section>
           <h2 className="text-xl font-bold text-gray-900 mb-3">Kontakt</h2>
           <p>
-            E-Mail: <a href={`mailto:${ANBIETER.email}`} className="underline" style={{ color: ACCENT }}>{ANBIETER.email}</a><br />
-            Telefon: <Angabe wert={ANBIETER.telefon} platzhalter="Telefonnummer, falls gewünscht" />
+            E-Mail: <a href={`mailto:${ANBIETER.email}`} className="underline" style={{ color: ACCENT }}>{ANBIETER.email}</a>
+            {ANBIETER.telefon && <><br />Telefon: {ANBIETER.telefon}</>}
           </p>
         </section>
       </main>
