@@ -40,6 +40,7 @@ export function parseCSV(text) {
     email2: findCol(['e-mail 2', 'email 2', 'email2', 'e-mail2', 'e-mail gast 2', 'zweite mail', 'second email']),
     email3: findCol(['e-mail gast 3', 'e-mail 3', 'email 3', 'email3']),
     groupSize: findCol(['group_size', 'group size', 'gruppengröße', 'gruppengroesse', 'personenzahl', 'personen']),
+    cannotCook: findCol(['nicht kochen']),
     notes: findCol(['hinweis', 'notes', 'anmerkung', 'mitteilen']),
   }
 
@@ -65,10 +66,19 @@ export function parseCSV(text) {
       phone: get('phone'), phone2: get('phone2'), phone3: get('phone3'),
       email: get('email'), email2: get('email2'), email3: get('email3'),
       notes: get('notes'),
+      cannotCook: parseCourses(get('cannotCook')),
     }
   })
 
   return teams
+}
+
+export const COURSE_NAMES = { starter: 'Vorspeise', main: 'Hauptspeise', dessert: 'Nachspeise' }
+
+/** 'main' oder 'Vorspeise, Hauptspeise' → ['starter', 'main'] */
+export function parseCourses(raw) {
+  const s = String(raw || '').toLowerCase()
+  return Object.keys(COURSE_NAMES).filter(c => s.includes(c) || s.includes(COURSE_NAMES[c].toLowerCase()))
 }
 
 /** Hängt die 3. Person an, falls sie nicht schon in den Namen steht. */
@@ -131,16 +141,20 @@ export function buildMessage(team, plan, config) {
   const getDoorbell = (group) => group ? (group.host.doorbell || group.host.names) : ''
 
   const cookingCourse = team.hostCourse
-  const courseLabels  = { starter: 'Vorspeise', main: 'Hauptspeise', dessert: 'Nachspeise' }
-  const cookLabel     = courseLabels[cookingCourse] || ''
+  const cookLabel     = COURSE_NAMES[cookingCourse] || ''
 
   // Dessert location depends on mode
   const isDistributed = dessertMode === 'distributed'
-  const dessertAddr  = isDistributed ? getAddress(dessertGroup) : (dessertAddress || 'Gemeinsamer Ort')
-  const dessertDbell = isDistributed ? getDoorbell(dessertGroup) : (dessertDoorbell || '')
 
   // Ohne Klingelschild den Zusatz ganz weglassen
-  const place = (address, doorbell) => doorbell ? `${address}, Klingeln bei: ${doorbell}` : address
+  const place = (address, doorbell) => `bei ${doorbell ? `${address}, Klingeln bei: ${doorbell}` : address}`
+  const dessertWhere = isDistributed
+    ? (g) => where(g)
+    : () => dessertAddress ? `${place(dessertAddress, dessertDoorbell)} (alle zusammen)` : 'alle zusammen, der Ort folgt'
+  const isHost = (group) => group?.host.id === team.id
+  const where = (group) => isHost(group)
+    ? 'bei euch zu Hause. Ihr seid Gastgeber, die anderen kommen zu euch.'
+    : place(getAddress(group), getDoorbell(group))
 
   // Determine required diet from all teams at the cooking table
   let cookingGroup = null
@@ -174,6 +188,11 @@ export function buildMessage(team, plan, config) {
     ? `👩‍🍳 Bitte bereitet eine ${dietAdj} ${cookLabel}${allergyNote} für ca. ${personCount} Personen vor.`
     : `👩‍🍳 Bitte bereitet eine ${cookLabel}${allergyNote} für ca. ${personCount} Personen vor.`
 
+  // Bei gemeinsamer Nachspeise kochen die Teams zu Hause und bringen sie mit
+  const bringLine = cookingCourse === 'dessert' && !isDistributed
+    ? `\n🚲 Bringt sie um ${timeDessert} Uhr mit zum gemeinsamen Nachspeise-Ort.`
+    : ''
+
   const groupLine = whatsappLink
     ? `\nHier könnt ihr der WhatsApp-Gruppe für das Running Dinner beitreten: ${whatsappLink}`
     : ''
@@ -181,17 +200,16 @@ export function buildMessage(team, plan, config) {
   return `Hi ${team.names} 👋
 Hier kommt euer persönlicher Plan für das Running Dinner am ${date} 🍽️
 
-🥗 Vorspeise: ${timeStarter} Uhr bei ${place(getAddress(starterGroup), getDoorbell(starterGroup))}
-🍝 Hauptspeise: ${timeMain} Uhr bei ${place(getAddress(mainGroup), getDoorbell(mainGroup))}
-🍰 Nachspeise: ${timeDessert} Uhr bei ${place(dessertAddr, dessertDbell)}
+🥗 Vorspeise: ${timeStarter} Uhr ${where(starterGroup)}
+🍝 Hauptspeise: ${timeMain} Uhr ${where(mainGroup)}
+🍰 Nachspeise: ${timeDessert} Uhr ${dessertWhere(dessertGroup)}
 
 ⏱️ Bitte plant für den Ortswechsel ca. 20–30 Minuten ein.
 
-${cookingLine}${extraInfo?.trim() ? `\n\n${extraInfo.trim()}` : ''}
+${cookingLine}${bringLine}${extraInfo?.trim() ? `\n\n${extraInfo.trim()}` : ''}
 
-Leitet die Infos bitte noch an eure:n Partner:in weiter.
-Falls etwas schief läuft, meldet euch bei:
-${contacts || 'Organisationsteam'}
+Leitet die Infos bitte an alle in eurem Team weiter.
+${contacts?.trim() ? `Falls etwas schiefläuft, meldet euch bei:\n${contacts.trim()}` : 'Falls etwas schiefläuft, meldet euch beim Organisationsteam.'}
 ${groupLine}
 Wir freuen uns auf euch! 🎉`
 }

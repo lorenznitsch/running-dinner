@@ -110,6 +110,9 @@ function shuffle(list) {
   return arr
 }
 
+/** team.cannotCook: Gänge, die das Team nicht kochen kann */
+export const canCook = (team, course) => !(team.cannotCook || []).includes(course)
+
 /** Wie viele Teams kochen welchen Gang? */
 function hostTargets(n, dessertMode) {
   const base = Math.floor(n / 3)
@@ -138,7 +141,26 @@ function assignHostCourses(teams, hostOverrides, dessertDistances, dessertMode) 
     open = open.sort((a, b) => d(a) - d(b))
     order = ['main', 'starter', 'dessert']
   }
-  for (const team of open) {
+
+  // Team unterbringen; ist ein Gang voll, darf ein anderes Team dafür den Gang wechseln.
+  const movable = new Set(open.map(t => t.id))
+  const place = (team, tried) => {
+    for (const course of order) {
+      if (tried.has(course) || !canCook(team, course)) continue
+      if (counts[course] < targets[course]) { map[team.id] = course; counts[course]++; return true }
+    }
+    for (const course of order) {
+      if (tried.has(course) || !canCook(team, course)) continue
+      tried.add(course)
+      for (const other of open.filter(t => movable.has(t.id) && map[t.id] === course)) {
+        if (place(other, tried)) { map[team.id] = course; return true }
+      }
+    }
+    return false
+  }
+  const unplaced = open.filter(team => !place(team, new Set()))
+  // Nicht lösbar: trotzdem einteilen, der Plan weist darauf hin
+  for (const team of unplaced) {
     const course = order.find(c => counts[c] < targets[c]) || 'dessert'
     map[team.id] = course
     counts[course]++
