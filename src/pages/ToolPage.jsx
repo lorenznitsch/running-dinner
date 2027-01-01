@@ -1,7 +1,10 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { Link, useLocation } from 'react-router-dom'
 import { parseCSV, buildMessage } from '../utils/algorithm'
 import { geocodeAddresses, buildDistanceMatrix, assignTeams, validatePlan, calculateTotalDistance, haversineDistance } from '../lib/dinnerAlgorithm'
+import { berlinTime, fetchTransitLeg } from '../lib/transit'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 import { Document, Packer, Paragraph, TextRun, PageBreak, HeadingLevel } from 'docx'
@@ -30,6 +33,8 @@ function buildIcs(team, config, messageText) {
   const { date, timeStarter, timeMain, timeDessert, dessertAddress } = config
   const starterAddr = team.groups?.starter?.host?.address || ''
   const mainAddr    = team.groups?.main?.host?.address    || ''
+  // Nur bei verteilter Nachspeise hat ein Team einen Nachspeise-Tisch
+  const dessertHost = team.groups?.dessert?.host
   const uid = () => Math.random().toString(36).slice(2) + '@running-dinner'
   const esc = s => String(s || '').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')
 
@@ -47,10 +52,10 @@ function buildIcs(team, config, messageText) {
       location: mainAddr,
     },
     {
-      summary: 'Running Dinner – Nachspeise (gemeinsam)',
+      summary: dessertHost ? `Running Dinner – Nachspeise bei ${dessertHost.names}` : 'Running Dinner – Nachspeise (gemeinsam)',
       start: toIcsDate(date, timeDessert),
       end:   addIcsMinutes(toIcsDate(date, timeDessert), 120),
-      location: dessertAddress || '',
+      location: (dessertHost ? dessertHost.address : dessertAddress) || '',
     },
   ]
 
@@ -84,6 +89,11 @@ function formatWhatsAppNumber(raw) {
   let cleaned = String(raw || '').replace(/[^\d+]/g, '')
   if (cleaned.startsWith('0')) cleaned = '+49' + cleaned.slice(1)
   return cleaned.replace('+', '')
+}
+
+/** Alle gültigen WhatsApp-Nummern eines Teams */
+function teamNumbers(team) {
+  return [team.phone, team.phone2, team.phone3].map(formatWhatsAppNumber).filter(p => p.length >= 7)
 }
 
 const ACCENT = '#1D9E75'
@@ -187,9 +197,57 @@ function Step1({ onNext }) {
   )
 }
 
+// ─── Ausgeschlossene Team-Kombinationen ───────────────────────────────────────
+function ExclusionPicker({ teams, exclusions, dessertMode, onChange }) {
+  const [first, setFirst] = useState('')
+  const [second, setSecond] = useState('')
+  const nameOf = id => teams.find(t => t.id === id)?.names || '?'
+  const exists = exclusions.some(([a, b]) => (a === Number(first) && b === Number(second)) || (a === Number(second) && b === Number(first)))
+  const canAdd = first && second && first !== second && !exists
+  const add = () => { onChange([...exclusions, [Number(first), Number(second)]]); setFirst(''); setSecond('') }
+  const selectCls = 'w-full min-w-0 border border-gray-200 rounded-xl px-3 py-3 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2'
+
+  return (
+    <fieldset className="mt-6">
+      <legend className="block text-sm font-semibold text-gray-700 mb-1">Welche Teams sollen nicht zusammen an einem Tisch sitzen? (optional)</legend>
+      <p className="text-xs text-gray-500 mb-3">
+        {dessertMode === 'shared'
+          ? 'Gilt für Vor- und Hauptspeise. Zur gemeinsamen Nachspeise treffen sich alle.'
+          : 'Gilt für alle drei Gänge.'}
+      </p>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <select aria-label="Erstes Team" value={first} onChange={e => setFirst(e.target.value)} className={selectCls}>
+          <option value="">Team wählen</option>
+          {teams.map(t => <option key={t.id} value={t.id}>{t.names}</option>)}
+        </select>
+        <select aria-label="Zweites Team" value={second} onChange={e => setSecond(e.target.value)} className={selectCls}>
+          <option value="">Team wählen</option>
+          {teams.filter(t => String(t.id) !== first).map(t => <option key={t.id} value={t.id}>{t.names}</option>)}
+        </select>
+        <button type="button" disabled={!canAdd} onClick={add}
+          className="px-4 py-3 rounded-xl text-sm font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors disabled:opacity-40 flex-shrink-0">
+          Hinzufügen
+        </button>
+      </div>
+      {exclusions.length > 0 && (
+        <ul className="mt-3 space-y-1.5">
+          {exclusions.map(([a, b]) => (
+            <li key={`${a}-${b}`} className="flex items-center gap-2 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+              <span className="flex-1 min-w-0">{nameOf(a)} und {nameOf(b)}</span>
+              <button type="button" onClick={() => onChange(exclusions.filter(([x, y]) => x !== a || y !== b))}
+                aria-label={`Ausschluss ${nameOf(a)} und ${nameOf(b)} entfernen`}
+                className="text-xs font-semibold text-gray-500 hover:text-gray-900">Entfernen</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  )
+}
+
 // ─── Step 2: Config ───────────────────────────────────────────────────────────
-function Step2({ teams, onNext, onBack }) {
-  const [config, setConfig] = useState({ date: '', timeStarter: '18:00', timeMain: '19:30', timeDessert: '21:00', dessertMode: 'shared', dessertAddress: '', dessertDoorbell: '', contacts: '', whatsappLink: '' })
+function Step2({ teams, initialConfig, onNext, onBack }) {
+  const [config, setConfig] = useState({ date: '', timeStarter: '18:00', timeMain: '19:30', timeDessert: '21:00', dessertMode: 'shared', dessertAddress: '', dessertDoorbell: '', contacts: '', whatsappLink: '', extraInfo: '', exclusions: [], ...initialConfig })
   const set = (key, val) => setConfig(c => ({ ...c, [key]: val }))
   const valid = config.date && (config.dessertMode === 'distributed' || config.dessertAddress)
 
@@ -250,10 +308,11 @@ function Step2({ teams, onNext, onBack }) {
           <textarea rows={3} placeholder={"Lisa Müller: 0151 12345678\nMax Schmidt: 0172 87654321"} value={config.contacts} onChange={e => set('contacts', e.target.value)} className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 resize-none" />
         </div>
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">WhatsApp-Broadcast-Link (optional)</label>
+          <label className="block text-sm font-semibold text-gray-700 mb-2">Einladungslink zur WhatsApp-Gruppe (optional)</label>
           <input type="url" placeholder="https://chat.whatsapp.com/..." value={config.whatsappLink} onChange={e => set('whatsappLink', e.target.value)} className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2" />
         </div>
       </div>
+      <ExclusionPicker teams={teams} exclusions={config.exclusions} dessertMode={config.dessertMode} onChange={ex => set('exclusions', ex)} />
       <div className="flex gap-3 mt-8">
         <button onClick={onBack} className="flex-1 py-3 rounded-xl font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors">← Zurück</button>
         <button disabled={!valid} onClick={() => onNext(config)} className="flex-1 py-3 rounded-xl font-semibold text-white text-base transition-opacity disabled:opacity-40" style={{ backgroundColor: ACCENT }}>Weiter →</button>
@@ -273,7 +332,7 @@ function Step3({ teams, config, onNext, onBack }) {
     const n = teams.length
     const isDistributed = config.dessertMode === 'distributed'
     const targetHosts = Math.floor(n / 3)
-    const remainder = n - (isDistributed ? 3 : 2) * targetHosts
+    const remainder = n % 3
     const coursesWithHosts = isDistributed ? 3 : 2
     const totalTables = coursesWithHosts * targetHosts
 
@@ -310,11 +369,11 @@ function Step3({ teams, config, onNext, onBack }) {
         }
       }
 
-      const result = assignTeams(teams, distMatrix, {}, 1000, dessertDistances, config.dessertMode)
+      const result = assignTeams(teams, distMatrix, {}, dessertDistances, config.dessertMode, config.exclusions)
       result.teamCoords  = teamCoords
       result.dessertCoord = config.dessertMode === 'shared' ? dessertCoord : null
       result.distMatrix  = distMatrix
-      result.dessertMode = config.dessertMode
+      result.dessertDistances = dessertDistances
 
       setPhase('done')
       onNext(result)
@@ -334,9 +393,9 @@ function Step3({ teams, config, onNext, onBack }) {
       <div className="bg-gray-50 rounded-2xl p-6 mb-8 space-y-3">
         {[
           { icon: '📅', label: 'Datum', val: dateStr || '—' },
-          { icon: '👥', label: 'Teams', val: `${teams.length} Teams (${teams.length * 2}–${teams.length * 3} Personen)` },
+          { icon: '👥', label: 'Teams', val: `${teams.length} Teams (${teams.reduce((sum, t) => sum + (t.groupSize || 2), 0)} Personen)` },
           { icon: '⏰', label: 'Uhrzeiten', val: `${config.timeStarter} / ${config.timeMain} / ${config.timeDessert} Uhr` },
-          { icon: '🍰', label: 'Nachspeise-Ort', val: config.dessertAddress },
+          { icon: '🍰', label: 'Nachspeise-Ort', val: config.dessertMode === 'distributed' ? 'Verschiedene Orte' : config.dessertAddress },
         ].map(({ icon, label, val }) => (
           <div key={label} className="flex items-center gap-3">
             <span className="text-2xl">{icon}</span>
@@ -362,8 +421,7 @@ function Step3({ teams, config, onNext, onBack }) {
               <div className="flex items-start gap-2">
                 <span>✅</span>
                 <span className={allOk ? 'text-green-800' : 'text-amber-800'}>
-                  <strong>Host-Anzahl ausgeglichen:</strong> je {v.targetHosts} Hosts pro Gang
-                  {v.isDistributed ? ' (Vorspeise, Hauptspeise, Nachspeise)' : ' (Vorspeise + Hauptspeise)'}
+                  <strong>Gastgeber:</strong> Jedes Team kocht genau einen Gang und bekommt pro Gang einen Tisch
                 </span>
               </div>
               {/* Check 2: Tischgrößen */}
@@ -373,14 +431,22 @@ function Step3({ teams, config, onNext, onBack }) {
                   <strong>Tischgröße:</strong>{' '}
                   {v.remainder === 0
                     ? `Alle ${v.totalTables} Tische haben je 3 Teams (ca. 6 Personen) – optimal`
-                    : `${v.n} Teams sind nicht exakt durch 3 teilbar (Rest: ${v.remainder}). Einige Tische werden unterschiedlich groß sein.`}
+                    : `${v.n} Teams lassen sich nicht gleichmäßig auf 3er-Tische verteilen. Einige Tische haben deshalb 2 oder 4 Teams.`}
                 </span>
               </div>
+              {(v.n < 8 || v.n === 10 || (v.n === 8 && v.isDistributed)) && (
+                <div className="flex items-start gap-2">
+                  <span>⚠️</span>
+                  <span className={allOk ? 'text-green-800' : 'text-amber-800'}>
+                    <strong>Begegnungen:</strong> Bei {v.n} Teams treffen sich einige Teams zweimal. Ohne Wiederholungen klappt es ab 9 Teams, außer bei 10.
+                  </span>
+                </div>
+              )}
               {/* Check 3: Modus */}
               <div className="flex items-start gap-2">
                 <span>ℹ️</span>
                 <span className={allOk ? 'text-green-800' : 'text-amber-800'}>
-                  {v.totalTables} Tische insgesamt · Modus: {v.isDistributed ? '🏠 Nachspeise verteilt' : '🍰 Gemeinsame Nachspeise'}
+                  Modus: {v.isDistributed ? '🏠 Nachspeise verteilt' : '🍰 Gemeinsame Nachspeise'}
                 </span>
               </div>
             </div>
@@ -449,11 +515,10 @@ function Step4MapView({ plan, config }) {
   const [vis, setVis] = useState({ starter: true, main: true, shared: true, unselected: true })
 
   useEffect(() => {
-    if (!window.L || !mapRef.current || !plan.teamCoords) return
+    if (!mapRef.current || !plan.teamCoords) return
     if (mapInst.current) { mapInst.current.remove(); mapInst.current = null }
     markRef.current = { starter: [], main: [], shared: [], unselected: [] }
 
-    const L = window.L
     const map = L.map(mapRef.current).setView([52.52, 13.405], 12)
     mapInst.current = map
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map)
@@ -550,8 +615,8 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
 
   const rebuildFromMap = (newMap) => {
     try {
-      const r = assignTeams(plan.teams.map(t => ({ ...t })), plan.distMatrix || null, newMap, 1000, null, plan.dessertMode)
-      r.teamCoords = plan.teamCoords; r.dessertCoord = plan.dessertCoord; r.distMatrix = plan.distMatrix; r.dessertMode = plan.dessertMode
+      const r = assignTeams(plan.teams.map(t => ({ ...t })), plan.distMatrix || null, newMap, plan.dessertDistances, plan.dessertMode, config.exclusions)
+      r.teamCoords = plan.teamCoords; r.dessertCoord = plan.dessertCoord; r.distMatrix = plan.distMatrix; r.dessertDistances = plan.dessertDistances
       return r
     } catch { return localPlan }
   }
@@ -601,7 +666,7 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
   }
 
   // Live stats
-  const validation  = validatePlan(localPlan)
+  const validation  = validatePlan(localPlan, config.exclusions)
   const distStats   = localPlan.teamCoords ? calculateTotalDistance(localPlan, localPlan.teamCoords, localPlan.dessertCoord, localPlan.dessertMode) : null
   const starterGroups  = localPlan.groups.starter || []
   const mainGroups     = localPlan.groups.main    || []
@@ -615,11 +680,19 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
   const mainHosts     = mainGroups.map(g => g.host)
   const dessertHosts  = dessertGroups.map(g => g.host)
 
+  const teamsWithNotes = localPlan.teams.filter(t => t.notes || t.address2)
+  const missingCoords = localPlan.teamCoords
+    ? [
+        ...localPlan.teams.filter(t => !localPlan.teamCoords[t.id]).map(t => t.names),
+        ...(!isDistributed && !localPlan.dessertCoord ? ['Nachspeise-Ort'] : []),
+      ]
+    : []
+
   // Status bar per table
   const tableStatuses = [
-    ...starterGroups.map(g => ({ name: g.host.names, count: 1 + g.guests.length, course: 'starter' })),
-    ...mainGroups.map(g => ({ name: g.host.names, count: 1 + g.guests.length, course: 'main' })),
-    ...(isDistributed ? dessertGroups.map(g => ({ name: g.host.names, count: 1 + g.guests.length, course: 'dessert' })) : []),
+    ...starterGroups.map(g => ({ name: g.host.names, count: [g.host, ...g.guests].reduce((sum, t) => sum + (t.groupSize || 2), 0), course: 'starter' })),
+    ...mainGroups.map(g => ({ name: g.host.names, count: [g.host, ...g.guests].reduce((sum, t) => sum + (t.groupSize || 2), 0), course: 'main' })),
+    ...(isDistributed ? dessertGroups.map(g => ({ name: g.host.names, count: [g.host, ...g.guests].reduce((sum, t) => sum + (t.groupSize || 2), 0), course: 'dessert' })) : []),
   ]
 
   // Group size badge helper
@@ -632,6 +705,24 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
     <div>
       <h2 className="text-2xl font-bold text-gray-900 mb-2">Plan überprüfen & anpassen</h2>
       <p className="text-gray-500 mb-4 text-sm">Überprüfe die Tischzuordnungen und passe sie bei Bedarf an.</p>
+
+      {missingCoords.length > 0 && (
+        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 leading-relaxed">
+          ⚠️ Adresse nicht gefunden: {missingCoords.join(', ')}. Diese Orte fehlen auf der Karte und in den Routen. Prüfe die Schreibweise.
+        </div>
+      )}
+      {teamsWithNotes.length > 0 && (
+        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 leading-relaxed">
+          <p className="font-semibold mb-1">Hinweise aus der Anmeldung</p>
+          <ul className="space-y-1">
+            {teamsWithNotes.map(t => (
+              <li key={t.id}>
+                <strong>{t.names}:</strong> {[t.notes, t.address2 && `Zweite Adresse: ${t.address2}`].filter(Boolean).join(' · ')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* ── Inner tab switcher ── */}
       <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-5">
@@ -755,16 +846,17 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
               {validation.duplicates === 0
                 ? <span className="text-xs text-green-700 font-semibold bg-green-50 border border-green-200 px-2 py-1 rounded-lg">✅ Keine Doppelbegegnungen</span>
                 : <span className="text-xs text-red-700 font-semibold bg-red-50 border border-red-200 px-2 py-1 rounded-lg">⚠️ {validation.duplicates} Doppelbegegnung{validation.duplicates !== 1 ? 'en' : ''}</span>}
+              {validation.excluded > 0 && <span className="text-xs text-red-700 font-semibold bg-red-50 border border-red-200 px-2 py-1 rounded-lg">⚠️ {validation.excluded} ausgeschlossene Kombination{validation.excluded !== 1 ? 'en' : ''} an einem Tisch</span>}
               {distStats && <span className="text-xs text-blue-700 bg-blue-50 border border-blue-200 px-2 py-1 rounded-lg">🗺️ Ø {distStats.avgKmPerTeam} km/Team</span>}
               <span className="text-xs text-purple-700 bg-purple-50 border border-purple-200 px-2 py-1 rounded-lg">🥗 {dietOk}/{allGroups.length} dietär kompatibel</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {tableStatuses.map(({ name, count, course }, i) => {
-                const ok = count === 3
+                const ok = count >= 5 && count <= 8
                 return (
                   <span key={i} className="text-xs px-2 py-1 rounded-lg border"
                     style={{ backgroundColor: ok ? '#f0fdf4' : '#fffbeb', borderColor: ok ? '#bbf7d0' : '#fde68a', color: ok ? '#15803d' : '#92400e' }}>
-                    <span style={{ color: COURSE_COLOR[course] }}>■</span> {name.split('&')[0].trim()}: {count} Teams {ok ? '✅' : '⚠️'}
+                    <span style={{ color: COURSE_COLOR[course] }}>■</span> {name.split('&')[0].trim()}: {count} Personen {ok ? '✅' : '⚠️'}
                   </span>
                 )
               })}
@@ -780,6 +872,7 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
             {validation.duplicates === 0
               ? <span className="text-green-700 font-semibold">✅ Keine Doppelbegegnungen</span>
               : <span className="text-red-700 font-semibold">⚠️ {validation.duplicates} Doppelbegegnung{validation.duplicates !== 1 ? 'en' : ''}</span>}
+            {validation.excluded > 0 && <span className="text-xs text-red-700 font-semibold bg-red-50 border border-red-200 px-2 py-1 rounded-lg">⚠️ {validation.excluded} ausgeschlossene Kombination{validation.excluded !== 1 ? 'en' : ''} an einem Tisch</span>}
             <span className="text-gray-400">·</span>
             <span className="text-gray-600">Tischgröße: {sizesUnique.length === 1 ? `${sizesUnique[0]} Teams` : `${Math.min(...groupSizes)}–${Math.max(...groupSizes)} Teams`}</span>
             {distStats && <><span className="text-gray-400">·</span><span className="text-blue-700">🗺️ Ø {distStats.avgKmPerTeam} km/Team</span></>}
@@ -869,7 +962,7 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
       <div className="border border-gray-200 rounded-xl mb-3 overflow-hidden">
         <button onClick={() => setMapOpen(o => !o)}
           className="w-full px-4 py-3 text-left text-sm font-semibold text-gray-700 flex items-center justify-between hover:bg-gray-50 transition-colors">
-          <span>🗺️ Karte einblenden</span>
+          <span>🗺️ Karte</span>
           <span className="text-gray-400 text-xs">{mapOpen ? '▲ Einklappen' : '▼ Einblenden'}</span>
         </button>
         {mapOpen && <div className="border-t border-gray-200 p-4"><Step4MapView plan={localPlan} config={config} /></div>}
@@ -879,7 +972,7 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
       <div className="border border-gray-200 rounded-xl mb-6 overflow-hidden">
         <button onClick={() => setRoutesOpen(o => !o)}
           className="w-full px-4 py-3 text-left text-sm font-semibold text-gray-700 flex items-center justify-between hover:bg-gray-50 transition-colors">
-          <span>🚲 Routen einblenden</span>
+          <span>🧭 Routen</span>
           <span className="text-gray-400 text-xs">{routesOpen ? '▲ Einklappen' : '▼ Einblenden'}</span>
         </button>
         {routesOpen && <div className="border-t border-gray-200 p-4"><RoutesTab plan={localPlan} config={config} compact /></div>}
@@ -890,7 +983,6 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
         const courseGroupsMap = { starter: starterGroups, main: mainGroups, dessert: dessertGroups }
         const groups = courseGroupsMap[tischSwap.course] || []
         const team   = localPlan.teams.find(t => t.id === tischSwap.teamId)
-        const color  = COURSE_COLOR[tischSwap.course] || '#f97316'
         const otherGroups = groups.filter(g => g.host.id !== tischSwap.currentHostId)
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -1025,11 +1117,10 @@ function MapTab({ plan, config }) {
   const [savingPdf, setSavingPdf] = useState(false)
 
   useEffect(() => {
-    if (!window.L || !mapRef.current) return
+    if (!mapRef.current) return
     if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null }
     markersRef.current = { starter: [], main: [], shared: [], unselected: [] }
 
-    const L = window.L
     const map = L.map(mapRef.current, { zoomControl: true }).setView([52.52, 13.405], 12)
     mapInstanceRef.current = map
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -1037,8 +1128,9 @@ function MapTab({ plan, config }) {
       maxZoom: 19,
     }).addTo(map)
 
+    const isDistributed = plan.dessertMode === 'distributed'
     const points = []
-    const visState = { starter: true, main: true, shared: true, unselected: true }
+    const shared = [] // für den Teilen-Link: nur Gastgeber-Orte, keine Namen oder Adressen
 
     const mkIcon = (color, small) => {
       const [w, h] = small ? [20, 28] : [28, 38]
@@ -1050,9 +1142,9 @@ function MapTab({ plan, config }) {
       m.addTo(map)
       markersRef.current[cat].push(m)
       points.push([lat, lng])
+      if (cat !== 'unselected') shared.push({ lat, lng, cat: cat === 'shared' && isDistributed ? 'dessert' : cat })
     }
 
-    const isDistributed = plan.dessertMode === 'distributed'
     if (plan.teamCoords) {
       // Fast path: use pre-computed coords
       const hostIds = new Set()
@@ -1076,7 +1168,7 @@ function MapTab({ plan, config }) {
         if (c) addM('unselected', c.lat, c.lng, `<strong>${team.names}</strong><br/>Gast (nicht ausgewählt)<br/><small>${team.address || ''}</small>`)
       }
       if (points.length > 0) map.fitBounds(L.latLngBounds(points), { padding: [40, 40] })
-      const encoded = btoa(JSON.stringify({ points, config: { dessertAddress: config.dessertAddress } }))
+      const encoded = btoa(JSON.stringify({ points: shared }))
       setShareUrl(window.location.origin + '/map?data=' + encodeURIComponent(encoded))
       setLoading(false)
     } else {
@@ -1098,7 +1190,7 @@ function MapTab({ plan, config }) {
       }
       Promise.all(tasks).then(() => {
         if (points.length > 0) map.fitBounds(L.latLngBounds(points), { padding: [40, 40] })
-        const encoded = btoa(JSON.stringify({ points, config: { dessertAddress: config.dessertAddress } }))
+        const encoded = btoa(JSON.stringify({ points: shared }))
         setShareUrl(window.location.origin + '/map?data=' + encodeURIComponent(encoded))
         setLoading(false)
       })
@@ -1171,7 +1263,7 @@ function MapTab({ plan, config }) {
 }
 
 // ─── MessagesTab ──────────────────────────────────────────────────────────────
-function MessagesTab({ messages, config, handleMessageDocx }) {
+function MessagesTab({ messages, config, onExtraInfoChange, handleMessageDocx }) {
   // ── mailto helpers ──
   const buildMailto = (team, text) => {
     const email = team.email || ''
@@ -1179,7 +1271,8 @@ function MessagesTab({ messages, config, handleMessageDocx }) {
     const subject = encodeURIComponent('Dein persönlicher Running Dinner Plan 🍽️')
     const body = encodeURIComponent(text)
     let href = `mailto:${email}?subject=${subject}&body=${body}`
-    if (email2) href += `&cc=${encodeURIComponent(email2)}`
+    const cc = [email2, team.email3].filter(Boolean)
+    if (cc.length > 0) href += `&cc=${cc.map(encodeURIComponent).join(',')}`
     return href
   }
 
@@ -1198,7 +1291,7 @@ function MessagesTab({ messages, config, handleMessageDocx }) {
 
   // ── WhatsApp Nummern ──
   const allPhones = messages.flatMap(({ team }) =>
-    [team.phone, team.phone2].filter(Boolean).map(formatWhatsAppNumber).filter(p => p.length >= 7)
+    teamNumbers(team)
   ).filter((p, i, arr) => arr.indexOf(p) === i)
   const phonesText = allPhones.join('\n')
   const [phonesCopied, setPhonesCopied] = useState(false)
@@ -1230,6 +1323,15 @@ function MessagesTab({ messages, config, handleMessageDocx }) {
 
   return (
     <div className="space-y-6">
+
+      {/* ── Freitext ── */}
+      <div>
+        <label htmlFor="extra-info" className="block text-sm font-semibold text-gray-700 mb-1">Zusätzliche Info für alle Nachrichten (optional)</label>
+        <p className="text-xs text-gray-500 mb-2">Der Text erscheint sofort in jeder Nachricht unten.</p>
+        <textarea id="extra-info" rows={3} value={config.extraInfo || ''} onChange={e => onExtraInfoChange(e.target.value)}
+          placeholder="Noch eine Info: Bringt zur Nachspeise gerne für euch selber euer Lieblingsgetränk mit!"
+          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 resize-y" />
+      </div>
 
       {/* ── Mail Section ── */}
       <div className="border border-gray-200 rounded-xl overflow-hidden">
@@ -1271,9 +1373,7 @@ function MessagesTab({ messages, config, handleMessageDocx }) {
         </div>
         <div className="px-5 py-4 space-y-5">
           <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-800 leading-relaxed">
-            💡 Der einfachste Weg alle Teilnehmer zu erreichen ist eine WhatsApp-Gruppe.<br />
-            Ein Broadcast funktioniert nur wenn alle Teilnehmer deine Nummer bereits gespeichert haben –
-            das ist meist nicht der Fall. Eine Gruppe ist zuverlässiger.
+            💡 Am einfachsten erreichst du alle Teilnehmenden über eine WhatsApp-Gruppe.
           </div>
 
           {/* Bereich 1: Alle Nummern */}
@@ -1299,36 +1399,23 @@ function MessagesTab({ messages, config, handleMessageDocx }) {
             <p className="text-xs font-semibold text-gray-700 mb-2">📱 Einzeln in WhatsApp öffnen (empfohlen auf dem Handy)</p>
             <div className="space-y-2">
               {messages.map(({ team }, i) => {
-                const nums = [team.phone, team.phone2].filter(Boolean)
-                const validNums = nums.map(n => formatWhatsAppNumber(n)).filter(n => n.length >= 7)
+                const numbers = teamNumbers(team)
                 return (
                   <div key={i} className="flex items-center gap-2 flex-wrap py-1.5 border-b border-gray-100 last:border-b-0">
                     <span className="text-xs text-gray-700 font-medium flex-1 min-w-0 truncate">{team.names}</span>
-                    <span className="text-xs text-gray-400">{nums[0] ? cleanPhone(nums[0]) : '—'}</span>
-                    {validNums.length === 0 ? (
+                    <span className="text-xs text-gray-400">{team.phone ? cleanPhone(team.phone) : '—'}</span>
+                    {numbers.length === 0 && (
                       <span className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-300 cursor-not-allowed" title="Keine gültige Nummer vorhanden">
                         WhatsApp
                       </span>
-                    ) : validNums.length === 1 ? (
-                      <a href={`https://wa.me/${validNums[0]}`} target="_blank" rel="noopener noreferrer"
-                        className="text-xs px-3 py-1.5 rounded-lg font-semibold text-white"
-                        style={{ backgroundColor: '#25d366' }}>
-                        WhatsApp öffnen
-                      </a>
-                    ) : (
-                      <>
-                        <a href={`https://wa.me/${validNums[0]}`} target="_blank" rel="noopener noreferrer"
-                          className="text-xs px-2.5 py-1.5 rounded-lg font-semibold text-white"
-                          style={{ backgroundColor: '#25d366' }}>
-                          Gast 1
-                        </a>
-                        <a href={`https://wa.me/${validNums[1]}`} target="_blank" rel="noopener noreferrer"
-                          className="text-xs px-2.5 py-1.5 rounded-lg font-semibold text-white"
-                          style={{ backgroundColor: '#128c7e' }}>
-                          Gast 2
-                        </a>
-                      </>
                     )}
+                    {numbers.map((number, n) => (
+                      <a key={number} href={`https://wa.me/${number}`} target="_blank" rel="noopener noreferrer"
+                        className="text-xs px-2.5 py-1.5 rounded-lg font-semibold text-white"
+                        style={{ backgroundColor: '#128c7e' }}>
+                        {numbers.length === 1 ? 'WhatsApp öffnen' : `Gast ${n + 1}`}
+                      </a>
+                    ))}
                   </div>
                 )
               })}
@@ -1408,16 +1495,20 @@ const ROUTE_COLORS = [
   '#ff5722','#8bc34a','#673ab7',
 ]
 
+const osrmCache = new Map()
+
 async function fetchOSRMRoute(waypoints) {
   const coords = waypoints.map(p => `${p.lng},${p.lat}`).join(';')
+  if (osrmCache.has(coords)) return osrmCache.get(coords)
   const url = `https://router.project-osrm.org/route/v1/bicycle/${coords}?overview=full&geometries=geojson&steps=false`
   const res = await fetch(url)
+  await new Promise(r => setTimeout(r, 1000)) // höchstens 1 Anfrage pro Sekunde
   if (!res.ok) throw new Error(`OSRM ${res.status}`)
   const data = await res.json()
   if (data.code !== 'Ok') throw new Error('OSRM: ' + data.code)
   const route = data.routes[0]
   const totalKm = Math.round(route.distance / 100) / 10
-  return {
+  const result = {
     legs: route.legs.map(l => {
       const distanceKm = Math.round(l.distance / 100) / 10
       return { distanceKm, durationMin: Math.round((distanceKm / 13) * 60) }
@@ -1426,74 +1517,45 @@ async function fetchOSRMRoute(waypoints) {
     totalMin: Math.round((totalKm / 13) * 60),
     geometry: route.geometry,
   }
+  osrmCache.set(coords, result)
+  return result
+}
+
+/** Luftlinie, falls der Routendienst nicht antwortet */
+function straightLineRoute(waypoints) {
+  const legs = waypoints.slice(1).map((p, i) => {
+    const distanceKm = Math.round(haversineDistance(waypoints[i], p) * 10) / 10
+    return { distanceKm, durationMin: Math.round((distanceKm / 13) * 60) }
+  })
+  const totalKm = Math.round(legs.reduce((sum, l) => sum + l.distanceKm, 0) * 10) / 10
+  return { legs, totalKm, totalMin: Math.round((totalKm / 13) * 60), fallback: true }
+}
+
+/** ÖPNV: jede Etappe so, dass das Team pünktlich zum jeweiligen Gang da ist */
+async function fetchTransitRoute(waypoints, config) {
+  const legs = []
+  const times = [config.timeStarter, config.timeMain, config.timeDessert]
+  for (let i = 0; i < times.length; i++) {
+    legs.push(await fetchTransitLeg(waypoints[i], waypoints[i + 1], berlinTime(config.date, times[i])))
+  }
+  return { legs, totalKm: null, totalMin: legs.reduce((sum, l) => sum + l.durationMin, 0) }
 }
 
 function RoutesTab({ plan, config, compact = false }) {
   const mapRef         = useRef(null)
   const mapInstanceRef = useRef(null)
   const routeLayersRef = useRef({}) // teamId → L.polyline
+  const [mode,         setMode]         = useState('bike') // 'bike' | 'transit'
   const [routeData,    setRouteData]    = useState(null)
   const [loading,      setLoading]      = useState(true)
   const [progress,     setProgress]     = useState({ done: 0, total: 0 })
   const [visibleTeams, setVisibleTeams] = useState({})
+  const { date, timeStarter, timeMain, timeDessert } = config
 
-  useEffect(() => {
-    loadRoutes()
-    return () => { if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null } }
-  }, [])
-
-  const loadRoutes = async () => {
-    if (!plan.teamCoords) { setLoading(false); return }
-    const teamsWithHome = plan.teams.filter(t => plan.teamCoords[t.id])
-    setProgress({ done: 0, total: teamsWithHome.length })
-
-    const results = []
-    for (const team of plan.teams) {
-      const homeCoord    = plan.teamCoords[team.id]
-      if (!homeCoord) { results.push({ team, legs: null, totalKm: null, totalMin: null, fallback: false, error: 'Keine Koordinaten' }); continue }
-
-      const starterCoord = plan.teamCoords[team.groups?.starter?.host?.id]
-      const mainCoord    = plan.teamCoords[team.groups?.main?.host?.id]
-      const dessertCoord = plan.dessertMode === 'distributed'
-        ? (plan.teamCoords[team.groups?.dessert?.host?.id] || null)
-        : plan.dessertCoord
-      const waypoints    = [homeCoord, starterCoord, mainCoord, dessertCoord].filter(Boolean)
-
-      if (waypoints.length >= 2) {
-        try {
-          const { legs, totalKm, totalMin, geometry } = await fetchOSRMRoute(waypoints)
-          results.push({ team, legs, totalKm, totalMin, geometry, waypoints, fallback: false })
-          await new Promise(r => setTimeout(r, 1000))
-        } catch {
-          const legs = []
-          for (let i = 0; i < waypoints.length - 1; i++) {
-            const distanceKm = Math.round(haversineDistance(waypoints[i], waypoints[i+1]) * 10) / 10
-            legs.push({ distanceKm, durationMin: Math.round((distanceKm / 13) * 60) })
-          }
-          const totalKm = Math.round(legs.reduce((s,l) => s + l.distanceKm, 0) * 10) / 10
-          results.push({ team, legs, totalKm, totalMin: Math.round((totalKm / 13) * 60), waypoints, fallback: true })
-        }
-      } else {
-        results.push({ team, legs: null, totalKm: null, totalMin: null, fallback: false, error: 'Unvollständige Koordinaten' })
-      }
-      setProgress(p => ({ ...p, done: p.done + 1 }))
-    }
-
-    // Init all teams visible
-    const vis = {}
-    for (const { team } of results) vis[team.id] = true
-    setVisibleTeams(vis)
-
-    setRouteData(results)
-    setLoading(false)
-    drawMap(results, vis)
-  }
-
-  const drawMap = (results, vis) => {
-    if (!window.L || !mapRef.current) return
+  function drawMap(results, vis) {
+    if (!mapRef.current) return
     if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null }
     routeLayersRef.current = {}
-    const L = window.L
     const map = L.map(mapRef.current).setView([52.52, 13.405], 12)
     mapInstanceRef.current = map
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -1521,6 +1583,54 @@ function RoutesTab({ plan, config, compact = false }) {
     if (allPoints.length > 0) map.fitBounds(L.latLngBounds(allPoints), { padding: [30, 30] })
   }
 
+  // Lädt neu, wenn sich Plan oder Verkehrsmittel ändern; bekannte Strecken kommen aus dem Cache.
+  useEffect(() => {
+    let cancelled = false
+    const loadRoutes = async () => {
+      if (!plan.teamCoords) { setLoading(false); return }
+      setLoading(true)
+      setRouteData(null)
+      setProgress({ done: 0, total: plan.teams.length })
+
+      const results = []
+      for (const team of plan.teams) {
+        const waypoints = [
+          plan.teamCoords[team.id],
+          plan.teamCoords[team.groups?.starter?.host?.id],
+          plan.teamCoords[team.groups?.main?.host?.id],
+          plan.dessertMode === 'distributed' ? plan.teamCoords[team.groups?.dessert?.host?.id] : plan.dessertCoord,
+        ]
+        if (waypoints.some(p => !p)) {
+          results.push({ team, legs: null, totalKm: null, totalMin: null, error: 'Mindestens eine Adresse wurde nicht gefunden.' })
+        } else {
+          try {
+            const route = mode === 'transit'
+              ? await fetchTransitRoute(waypoints, { date, timeStarter, timeMain, timeDessert })
+              : await fetchOSRMRoute(waypoints)
+            results.push({ team, waypoints, ...route })
+          } catch {
+            results.push(mode === 'transit'
+              ? { team, waypoints, legs: null, totalKm: null, totalMin: null, error: 'Keine Öffi-Verbindung gefunden. Das passiert außerhalb von Berlin und Brandenburg, bei vergangenen Terminen oder wenn die BVG-Auskunft nicht antwortet.' }
+              : { team, waypoints, ...straightLineRoute(waypoints) })
+          }
+        }
+        if (cancelled) return
+        setProgress(p => ({ ...p, done: p.done + 1 }))
+      }
+
+      const vis = Object.fromEntries(results.map(({ team }) => [team.id, true]))
+      setVisibleTeams(vis)
+      setRouteData(results)
+      setLoading(false)
+      drawMap(results, vis)
+    }
+    loadRoutes()
+    return () => {
+      cancelled = true
+      if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null }
+    }
+  }, [plan, mode, date, timeStarter, timeMain, timeDessert])
+
   const toggleTeam = (teamId) => {
     setVisibleTeams(v => {
       const nv = { ...v, [teamId]: !v[teamId] }
@@ -1535,7 +1645,7 @@ function RoutesTab({ plan, config, compact = false }) {
   const setAllVisible = (val) => {
     setVisibleTeams(v => {
       const nv = Object.fromEntries(Object.keys(v).map(k => [k, val]))
-      Object.entries(routeLayersRef.current).forEach(([id, layer]) => {
+      Object.values(routeLayersRef.current).forEach(layer => {
         if (mapInstanceRef.current) { if (val) layer.addTo(mapInstanceRef.current); else layer.remove() }
       })
       return nv
@@ -1569,23 +1679,42 @@ function RoutesTab({ plan, config, compact = false }) {
     )
   }
 
-  const validRoutes = (routeData || []).filter(r => r.totalKm !== null)
-  const avgKm  = validRoutes.length > 0 ? Math.round(validRoutes.reduce((s,r) => s + r.totalKm,  0) / validRoutes.length * 10) / 10 : null
+  const modeIcon = mode === 'transit' ? '🚇' : '🚲'
+  const legText = (leg) => {
+    if (mode === 'bike') return `${leg.distanceKm} km · 🚲 ca. ${leg.durationMin} min`
+    if (!leg.departure) return 'Ihr seid schon da'
+    return `los um ${leg.departure} Uhr · ca. ${leg.durationMin} min · ${leg.lines.length > 0 ? leg.lines.join(' → ') : 'zu Fuß'}`
+  }
+  const measure = r => (mode === 'transit' ? r.totalMin : r.totalKm)
+  const routeText = (km, min) => [km !== null && `${km} km`, min !== null && `ca. ${min} min`].filter(Boolean).join(' · ')
+  const validRoutes = (routeData || []).filter(r => r.legs)
+  const avgKm  = mode === 'bike' && validRoutes.length > 0 ? Math.round(validRoutes.reduce((s,r) => s + r.totalKm,  0) / validRoutes.length * 10) / 10 : null
   const avgMin = validRoutes.filter(r => r.totalMin !== null).length > 0
     ? Math.round(validRoutes.filter(r => r.totalMin !== null).reduce((s,r) => s + r.totalMin, 0) / validRoutes.filter(r => r.totalMin !== null).length)
     : null
-  const maxR = validRoutes.length > 0 ? validRoutes.reduce((a,b) => a.totalKm > b.totalKm ? a : b) : null
-  const minR = validRoutes.length > 0 ? validRoutes.reduce((a,b) => a.totalKm < b.totalKm ? a : b) : null
+  const maxR = validRoutes.length > 0 ? validRoutes.reduce((a,b) => measure(a) > measure(b) ? a : b) : null
+  const minR = validRoutes.length > 0 ? validRoutes.reduce((a,b) => measure(a) < measure(b) ? a : b) : null
 
   return (
     <div>
+      {/* Verkehrsmittel */}
+      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4" role="group" aria-label="Verkehrsmittel">
+        {[{ id: 'bike', label: '🚲 Fahrrad' }, { id: 'transit', label: '🚇 Öffis' }].map(m => (
+          <button key={m.id} onClick={() => setMode(m.id)} aria-pressed={mode === m.id}
+            className="flex-1 py-2 px-3 rounded-lg text-sm font-semibold transition-all"
+            style={mode === m.id ? { backgroundColor: 'white', color: '#111827', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' } : { color: '#4b5563' }}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+
       {loading && (
         <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-          <p className="text-sm font-semibold text-blue-900 mb-2">🚲 Fahrrad-Routen werden berechnet… ({progress.done}/{progress.total} Teams)</p>
+          <p className="text-sm font-semibold text-blue-900 mb-2">{modeIcon} {mode === 'transit' ? 'Öffi-Verbindungen' : 'Fahrrad-Routen'} werden berechnet… ({progress.done}/{progress.total} Teams)</p>
           <div className="w-full bg-blue-100 rounded-full h-2">
             <div className="h-2 rounded-full transition-all" style={{ width: `${progress.total > 0 ? progress.done / progress.total * 100 : 0}%`, backgroundColor: ACCENT }} />
           </div>
-          <p className="text-xs text-blue-500 mt-1">OSRM Bicycle Routing · ca. 1 Sek. pro Team</p>
+          <p className="text-xs text-blue-500 mt-1">{mode === 'transit' ? 'Fahrplanauskunft der BVG (Berlin und Brandenburg) · ca. 3 Sek. pro Team' : 'Routenberechnung mit OSRM · ca. 1 Sek. pro Team'}</p>
         </div>
       )}
 
@@ -1624,9 +1753,9 @@ function RoutesTab({ plan, config, compact = false }) {
       {routeData && validRoutes.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-5">
           {[
-            { label: 'Ø Strecke', val: `${avgKm} km${avgMin !== null ? ` · ca. ${avgMin} min` : ''}` },
-            { label: 'Längste', val: maxR ? `${maxR.team.names.split('&')[0].trim()}: ${maxR.totalKm} km${maxR.totalMin !== null ? ` · ${maxR.totalMin} min` : ''}` : '—' },
-            { label: 'Kürzeste', val: minR ? `${minR.team.names.split('&')[0].trim()}: ${minR.totalKm} km${minR.totalMin !== null ? ` · ${minR.totalMin} min` : ''}` : '—' },
+            { label: mode === 'transit' ? 'Ø Fahrzeit' : 'Ø Strecke', val: routeText(avgKm, avgMin) },
+            { label: 'Längste', val: maxR ? `${maxR.team.names.split('&')[0].trim()}: ${routeText(maxR.totalKm, maxR.totalMin)}` : '—' },
+            { label: 'Kürzeste', val: minR ? `${minR.team.names.split('&')[0].trim()}: ${routeText(minR.totalKm, minR.totalMin)}` : '—' },
           ].map(({ label, val }) => (
             <div key={label} className="bg-gray-50 rounded-xl p-3 text-center border border-gray-100">
               <p className="text-xs text-gray-400 mb-1">{label}</p>
@@ -1637,7 +1766,7 @@ function RoutesTab({ plan, config, compact = false }) {
       )}
 
       {/* Speed hint */}
-      {routeData && <p className="text-xs text-gray-400 text-center mb-4">🚲 Fahrtzeiten basieren auf ca. 13 km/h Durchschnittsgeschwindigkeit (Stadtfahrrad)</p>}
+      {routeData && <p className="text-xs text-gray-400 text-center mb-4">{mode === 'transit' ? '🚇 Verbindungen laut Fahrplan, Ankunft jeweils zum Beginn des Gangs. Fußwege sind enthalten. Die Linien auf der Karte sind Luftlinien.' : '🚲 Fahrtzeiten basieren auf ca. 13 km/h (Stadtfahrrad). Die Strecke folgt dem Straßennetz für Autos, Radwege können abweichen.'}</p>}
 
       {/* Per-team cards */}
       {routeData && (
@@ -1650,10 +1779,8 @@ function RoutesTab({ plan, config, compact = false }) {
                 <div className="flex items-center gap-2 mb-2">
                   <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
                   <span className="font-semibold text-gray-900 flex-1">{team.names}</span>
-                  {totalKm !== null && (
-                    <span className="text-xs font-bold" style={{ color: ACCENT }}>
-                      {totalKm} km{totalMin !== null ? ` · 🚲 ca. ${totalMin} min` : ''}
-                    </span>
+                  {legs && (
+                    <span className="text-xs font-bold" style={{ color: ACCENT }}>{modeIcon} {routeText(totalKm, totalMin)}</span>
                   )}
                   {fallback && <span className="text-xs text-orange-500">(Luftlinie)</span>}
                 </div>
@@ -1671,7 +1798,7 @@ function RoutesTab({ plan, config, compact = false }) {
                           <div className="flex items-center gap-1 ml-5 my-0.5">
                             <div className="w-px h-3 bg-gray-200 ml-0.5" />
                             <span className="text-xs text-gray-400 ml-1">
-                              ↓ {legs[i].distanceKm} km{legs[i].durationMin !== null ? ` · 🚲 ca. ${legs[i].durationMin} min` : fallback ? ' (Luftlinie)' : ''}
+                              ↓ {legText(legs[i])}
                             </span>
                           </div>
                         )}
@@ -1691,7 +1818,7 @@ function RoutesTab({ plan, config, compact = false }) {
 }
 
 // ─── Step 5: Results ──────────────────────────────────────────────────────────
-function Step5({ plan, teams, config, onBack }) {
+function Step5({ plan, config, onExtraInfoChange, onBack }) {
   const [tab, setTab] = useState('plan')
   const planTableRef = useRef(null)
 
@@ -1699,9 +1826,8 @@ function Step5({ plan, teams, config, onBack }) {
   const dateStr = config.date ? new Date(config.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : config.date
 
   const messages = plan.teams.map(team => ({ team, text: buildMessage(team, plan, { ...config, date: dateStr }) }))
-  const validation = validatePlan(plan)
+  const validation = validatePlan(plan, config.exclusions)
   const distStats = plan.teamCoords ? calculateTotalDistance(plan, plan.teamCoords, plan.dessertCoord, plan.dessertMode) : null
-  const teamsWithAllergies = plan.teams.filter(t => t.allergies && t.allergies.trim())
 
   // PDF: plan table
   const handlePlanPdf = async () => {
@@ -1716,12 +1842,13 @@ function Step5({ plan, teams, config, onBack }) {
 
   // CSV: plan table
   const handlePlanCsv = () => {
-    const header = ['Team', 'Kocht Gang', 'Vorspeise bei (Adresse)', 'Hauptspeise bei (Adresse)', 'Ernährung', 'Allergien']
+    const header = ['Team', 'Kocht Gang', 'Vorspeise bei (Adresse)', 'Hauptspeise bei (Adresse)', 'Nachspeise bei (Adresse)', 'Ernährung', 'Allergien']
     const rows = plan.teams.map(team => [
       team.names,
       courseLabels[team.hostCourse] || team.hostCourse || '',
       team.groups?.starter?.host?.address || team.groups?.starter?.host?.names || '—',
       team.groups?.main?.host?.address || team.groups?.main?.host?.names || '—',
+      (plan.dessertMode === 'distributed' ? team.groups?.dessert?.host?.address || team.groups?.dessert?.host?.names : config.dessertAddress) || '—',
       team.diet || '',
       team.allergies || '',
     ])
@@ -1758,7 +1885,7 @@ function Step5({ plan, teams, config, onBack }) {
     { id: 'plan',     label: '📊 Plan-Übersicht' },
     { id: 'messages', label: '💬 Nachrichten' },
     { id: 'map',      label: '🗺️ Karte' },
-    { id: 'routes',   label: '🚗 Routen' },
+    { id: 'routes',   label: '🧭 Routen' },
   ]
 
   return (
@@ -1821,6 +1948,11 @@ function Step5({ plan, teams, config, onBack }) {
 
           {/* Validation summary */}
           <div className="mt-5 flex flex-wrap gap-3">
+            {validation.excluded > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-red-50 text-red-700 border border-red-200">
+                ⚠️ {validation.excluded} ausgeschlossene Kombination{validation.excluded !== 1 ? 'en' : ''} an einem Tisch
+              </span>
+            )}
             {validation.duplicates === 0 ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-green-50 text-green-700 border border-green-200">
                 ✅ Keine doppelten Begegnungen
@@ -1843,6 +1975,7 @@ function Step5({ plan, teams, config, onBack }) {
         <MessagesTab
           messages={messages}
           config={config}
+          onExtraInfoChange={onExtraInfoChange}
           handleMessageDocx={handleMessageDocx}
         />
       )}
@@ -1870,7 +2003,7 @@ export default function ToolPage() {
 
   const [step, setStep] = useState(injectedTeams ? 2 : 1)
   const [teams, setTeams] = useState(injectedTeams)
-  const [config, setConfig] = useState(null)
+  const [config, setConfig] = useState(location.state?.config ?? null)
   const [plan, setPlan] = useState(null)
   const [finalPlan, setFinalPlan] = useState(null)
 
@@ -1888,11 +2021,11 @@ export default function ToolPage() {
       <div className="max-w-3xl mx-auto px-4 py-12">
         <StepIndicator current={step} />
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          {step === 1 && <Step1 onNext={(t) => { setTeams(t); setStep(2) }} />}
-          {step === 2 && <Step2 teams={teams} onNext={(c) => { setConfig(c); setStep(3) }} onBack={() => setStep(1)} />}
+          {step === 1 && <Step1 onNext={(t) => { setTeams(t); setConfig(c => c && { ...c, exclusions: [] }); setStep(2) }} />}
+          {step === 2 && <Step2 teams={teams} initialConfig={config} onNext={(c) => { setConfig(c); setStep(3) }} onBack={() => setStep(1)} />}
           {step === 3 && <Step3 teams={teams} config={config} onNext={(p) => { setPlan(p); setStep(4) }} onBack={() => setStep(2)} />}
           {step === 4 && plan && <Step4ManualAdjustment plan={plan} config={config} onNext={(p) => { setFinalPlan(p); setStep(5) }} onBack={() => setStep(3)} />}
-          {step === 5 && finalPlan && <Step5 plan={finalPlan} teams={teams} config={config} onBack={() => setStep(4)} />}
+          {step === 5 && finalPlan && <Step5 plan={finalPlan} config={config} onExtraInfoChange={extraInfo => setConfig(c => ({ ...c, extraInfo }))} onBack={() => setStep(4)} />}
         </div>
       </div>
     </div>

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 
 const ACCENT = '#1D9E75'
 const MARKER_COLORS = { starter: '#3b82f6', main: '#8b5cf6', dessert: '#f97316', shared: '#1D9E75' }
@@ -12,45 +14,44 @@ function createSvgIcon(color) {
   return 'data:image/svg+xml;base64,' + btoa(svg)
 }
 
+const LABELS = { starter: 'Vorspeise-Hosts', main: 'Hauptspeise-Hosts', dessert: 'Nachspeise-Hosts', shared: 'Gemeinsamer Ort' }
+
+/** Liest die Punkte aus dem Link. Ältere Links enthalten nur [lat, lng] ohne Gang. */
+function parsePoints(raw) {
+  if (!raw) return { error: 'In diesem Link stecken keine Kartendaten. Bitte lass dir den Link noch einmal schicken.' }
+  try {
+    const points = JSON.parse(atob(raw)).points
+      .map(p => (Array.isArray(p) ? { lat: p[0], lng: p[1] } : p))
+      .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    if (points.length === 0) return { error: 'Diese Karte enthält keine Orte.' }
+    return { points }
+  } catch {
+    return { error: 'Der Kartenlink ist unvollständig oder beschädigt. Bitte lass dir den Link noch einmal schicken.' }
+  }
+}
+
 export default function MapPage() {
   const [searchParams] = useSearchParams()
   const mapRef = useRef(null)
-  const [error, setError] = useState('')
-  const [loaded, setLoaded] = useState(false)
+  const raw = searchParams.get('data')
+  const { points, error } = useMemo(() => parsePoints(raw), [raw])
+  const categories = Object.keys(LABELS).filter(cat => points?.some(p => p.cat === cat))
 
   useEffect(() => {
-    if (!window.L || !mapRef.current) return
-    const raw = searchParams.get('data')
-    if (!raw) { setError('Kein Karten-Datensatz in der URL gefunden.'); return }
-
-    let parsed
-    try {
-      parsed = JSON.parse(atob(decodeURIComponent(raw)))
-    } catch {
-      setError('Ungültige Kartendaten in der URL.')
-      return
-    }
-
-    const L = window.L
+    if (!mapRef.current || !points) return
     const map = L.map(mapRef.current).setView([52.52, 13.405], 12)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
     }).addTo(map)
-
-    const points = parsed.points || []
-    if (points.length > 0) {
-      points.forEach((p, i) => {
-        const color = i === points.length - 1 ? MARKER_COLORS.shared : Object.values(MARKER_COLORS)[i % 3]
-        const icon = L.icon({ iconUrl: createSvgIcon(color), iconSize: [28, 38], iconAnchor: [14, 38], popupAnchor: [0, -38] })
-        L.marker([p.lat, p.lng], { icon }).addTo(map).bindPopup(`Punkt ${i + 1}`)
-      })
-      const bounds = L.latLngBounds(points.map(p => [p.lat, p.lng]))
-      map.fitBounds(bounds, { padding: [40, 40] })
+    for (const p of points) {
+      const icon = L.icon({ iconUrl: createSvgIcon(MARKER_COLORS[p.cat] || '#6b7280'), iconSize: [28, 38], iconAnchor: [14, 38], popupAnchor: [0, -38] })
+      const marker = L.marker([p.lat, p.lng], { icon }).addTo(map)
+      if (LABELS[p.cat]) marker.bindPopup(LABELS[p.cat])
     }
-
-    setLoaded(true)
+    map.fitBounds(L.latLngBounds(points.map(p => [p.lat, p.lng])), { padding: [40, 40], maxZoom: 16 })
     return () => map.remove()
-  }, [searchParams])
+  }, [points])
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -68,7 +69,7 @@ export default function MapPage() {
         <p className="text-gray-500 mb-6 text-sm">Geteilte Karte eines Running Dinners.</p>
 
         <div className="flex flex-wrap gap-4 mb-4">
-          {[['Vorspeise-Hosts', MARKER_COLORS.starter], ['Hauptspeise-Hosts', MARKER_COLORS.main], ['Nachspeise-Hosts', MARKER_COLORS.dessert], ['Gemeinsamer Ort', MARKER_COLORS.shared]].map(([label, color]) => (
+          {categories.map(cat => [LABELS[cat], MARKER_COLORS[cat]]).map(([label, color]) => (
             <div key={label} className="flex items-center gap-2 text-sm text-gray-600">
               <div style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: color }} />
               {label}

@@ -71,6 +71,9 @@ const T = {
     required: '',
     optional: '(optional)',
     errorRequired: 'Bitte fülle alle Pflichtfelder aus.',
+    errorPhone: 'Bitte gib eine gültige Handynummer ein.',
+    errorZip: 'Bitte gib eine gültige Postleitzahl ein.',
+    thirdPerson: 'Angaben zur 3. Person',
     errorSave: 'Fehler beim Speichern: ',
     submitBtn: '✅ Jetzt verbindlich anmelden',
     submitting: '⏳ Wird gespeichert…',
@@ -142,6 +145,9 @@ const T = {
     required: '',
     optional: '(optional)',
     errorRequired: 'Please fill in all required fields.',
+    errorPhone: 'Please enter a valid mobile number.',
+    errorZip: 'Please enter a valid postcode.',
+    thirdPerson: 'Details of the 3rd person',
     errorSave: 'Error saving: ',
     submitBtn: '✅ Register now (binding)',
     submitting: '⏳ Saving…',
@@ -268,8 +274,18 @@ export default function SurveyPage() {
     e.preventDefault()
     if (!form.names.trim() || !form.email1.trim() || !form.phone1.trim()
       || !form.a1street.trim() || !form.a1housenumber.trim()
-      || !form.a1zip.trim() || !form.a1city.trim() || !form.a1doorbell.trim()) {
+      || !form.a1zip.trim() || !form.a1city.trim() || !form.a1doorbell.trim()
+      || (form.groupSize === 3 && !form.name3.trim())) {
       setError(t.errorRequired)
+      return
+    }
+    const isPhone = v => /^[+\d\s()/.-]+$/.test(v) && v.replace(/\D/g, '').length >= 7
+    if ([form.phone1, form.phone2, form.groupSize === 3 ? form.phone3 : ''].some(v => v.trim() && !isPhone(v.trim()))) {
+      setError(t.errorPhone)
+      return
+    }
+    if ([form.a1zip, form.a2zip].some(v => v.trim() && !/^\d{4,5}$/.test(v.trim()))) {
+      setError(t.errorZip)
       return
     }
     setLoading(true)
@@ -460,10 +476,11 @@ export default function SurveyPage() {
             {/* 3. Person (nur wenn 3 Personen) */}
             {form.groupSize === 3 && (
               <div className="bg-green-50 border border-green-200 rounded-xl p-4 space-y-4">
-                <p className="text-xs font-semibold text-green-800">Angaben zur 3. Person</p>
+                <p className="text-xs font-semibold text-green-800">{t.thirdPerson}</p>
                 <Field label={t.name3} required optional={t.optional}>
                   <input type="text" placeholder={t.name3Placeholder}
                     value={form.name3} onChange={e => set('name3', e.target.value)}
+                    required
                     className={inputCls} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">

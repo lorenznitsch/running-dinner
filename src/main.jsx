@@ -9,6 +9,7 @@ import MapPage from './pages/MapPage'
 import SurveyPage from './pages/SurveyPage'
 import AdminPage from './pages/AdminPage'
 import FuerGaestePage from './pages/FuerGaestePage'
+import NotFoundPage from './pages/NotFoundPage'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/survey/:surveyId" element={<SurveyPage />} />
         <Route path="/admin/:surveyId" element={<AdminPage />} />
         <Route path="/fuer-gaeste" element={<FuerGaestePage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

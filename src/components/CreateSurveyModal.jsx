@@ -49,11 +49,16 @@ export default function CreateSurveyModal({ onClose }) {
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
 
+  const today = new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD in Ortszeit
   const origin = window.location.origin
 
   const handleCreate = async () => {
     if (!eventDate || !timeStarter.trim()) {
       setError('Bitte Datum und Uhrzeit der Vorspeise angeben.')
+      return
+    }
+    if (eventDate < today) {
+      setError('Das Datum liegt in der Vergangenheit.')
       return
     }
     setLoading(true)
@@ -82,7 +87,8 @@ export default function CreateSurveyModal({ onClose }) {
         adminUrl: `${origin}/admin/${surveyId}?token=${adminToken}`,
       })
     } catch (err) {
-      setError('Fehler beim Erstellen: ' + err.message)
+      console.error(err)
+      setError('Die Umfrage konnte nicht erstellt werden. Bitte versuche es in ein paar Minuten noch einmal.')
     } finally {
       setLoading(false)
     }
@@ -127,6 +133,7 @@ export default function CreateSurveyModal({ onClose }) {
                   </label>
                   <input
                     type="date"
+                    min={today}
                     value={eventDate}
                     onChange={e => setEventDate(e.target.value)}
                     className={inputCls}

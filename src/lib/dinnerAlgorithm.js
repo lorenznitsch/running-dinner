@@ -45,7 +45,7 @@ export async function geocodeAddresses(teams, dessertAddress, onProgress) {
     await new Promise(r => setTimeout(r, 1100))
   }
 
-  const dessertCoord = await geocodeSingle(dessertAddress)
+  const dessertCoord = await geocodeSingle(dessertAddress) // leer bei verteilter Nachspeise → null
   done++
   onProgress?.(done, total)
 
@@ -90,240 +90,206 @@ export function buildDistanceMatrix(teams, teamCoords) {
   return matrix
 }
 
-// ─── Conflict check ──────────────────────────────────────────────────────────
-
-/**
- * Returns true if teamA and teamB have already met.
- * @param {number|string} teamA
- * @param {number|string} teamB
- * @param {Object} metWith  { [teamId]: Set<teamId> }
- * @returns {boolean}
- */
-export function hasConflict(teamA, teamB, metWith) {
-  return !!(metWith[teamA] && metWith[teamA].has(teamB))
-}
-
 // ─── Plan Assignment ──────────────────────────────────────────────────────────
 
+const COURSES = ['starter', 'main', 'dessert']
+
+// Kosten der Optimierung: ausgeschlossene Paare > Doppelbegegnungen > Wege/Ernährung
+const COST_EXCLUDED  = 1e6
+const COST_DUPLICATE = 1e3
+const COST_DIET      = 1 // entspricht 1 km Umweg pro gemischtem Tisch
+
+const pairKey = (a, b) => (String(a) < String(b) ? `${a}|${b}` : `${b}|${a}`)
+
+function shuffle(list) {
+  const arr = [...list]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+/** Wie viele Teams kochen welchen Gang? */
+function hostTargets(n, dessertMode) {
+  const base = Math.floor(n / 3)
+  if (dessertMode !== 'distributed') {
+    // Gemeinsame Nachspeise: alle übrigen Teams bereiten Nachspeise vor. Bei 8 und 11 Teams
+    // braucht es einen Tisch mehr, sonst lassen sich Doppelbegegnungen nicht vermeiden.
+    const tables = n === 8 || n === 11 ? base + 1 : base
+    return { starter: tables, main: tables, dessert: n - 2 * tables }
+  }
+  // Verteilte Nachspeise: so gleichmäßig wie möglich.
+  const rest = n % 3
+  return { starter: base, main: base + (rest === 2 ? 1 : 0), dessert: base + (rest >= 1 ? 1 : 0) }
+}
+
+function assignHostCourses(teams, hostOverrides, dessertDistances, dessertMode) {
+  const map = { ...hostOverrides }
+  const targets = hostTargets(teams.length, dessertMode)
+  const counts = { starter: 0, main: 0, dessert: 0 }
+  for (const course of Object.values(map)) counts[course]++
+
+  let open = shuffle(teams.filter(t => !map[t.id]))
+  let order = COURSES
+  if (dessertMode !== 'distributed' && dessertDistances && Object.keys(dessertDistances).length > 0) {
+    // Teams nah am gemeinsamen Nachspeise-Ort kochen die Hauptspeise, die nächsten die Vorspeise.
+    const d = t => dessertDistances[t.id] ?? Number.MAX_VALUE
+    open = open.sort((a, b) => d(a) - d(b))
+    order = ['main', 'starter', 'dessert']
+  }
+  for (const team of open) {
+    const course = order.find(c => counts[c] < targets[c]) || 'dessert'
+    map[team.id] = course
+    counts[course]++
+  }
+  return map
+}
+
 /**
- * Assign teams to host courses and build dinner groups.
- * Uses backtracking to avoid duplicate encounters and sorts guest candidates
- * by proximity (Haversine distance) when a distance matrix is available.
+ * Assign teams to host courses and seat every team at exactly one table per course.
+ * Tables are improved by random guest swaps (simulated annealing) so that, in this order,
+ * excluded pairs never share a table, nobody meets twice, and routes stay short.
  *
  * @param {Array<{id: number|string, diet: string}>} teams
- * @param {Object} [distMatrix]       { [teamId]: { [teamId]: km } } — optional
- * @param {Object} [hostOverrides]    { [teamId]: 'starter'|'main'|'dessert' } — manual overrides
- * @param {number} [maxIter=1000]     max backtracking iterations before giving up
- * @returns {{ teams: Array, groups: Object, hostCourseMap: Object, warning: string|null }}
+ * @param {Object|null} [distMatrix]        { [teamId]: { [teamId]: km } }
+ * @param {Object} [hostOverrides]          { [teamId]: 'starter'|'main'|'dessert' }
+ * @param {Object|null} [dessertDistances]  { [teamId]: km } to the shared dessert location
+ * @param {'shared'|'distributed'} [dessertMode]
+ * @param {Array<[id, id]>} [exclusions]    pairs of teams that must not share a table
  */
-/**
- * @param {Object} [dessertDistances]  { [teamId]: km } — distance of each team to the shared
- *   dessert location. When provided, hosts are chosen greedily (closest to dessert → Hauptspeise,
- *   next closest → Vorspeise) to minimise the last travel leg for all guests.
- */
-export function assignTeams(teams, distMatrix = null, hostOverrides = {}, maxIter = 1000, dessertDistances = null, dessertMode = 'shared') {
+export function assignTeams(teams, distMatrix = null, hostOverrides = {}, dessertDistances = null, dessertMode = 'shared', exclusions = []) {
   const n = teams.length
   if (n < 3) throw new Error('Mindestens 3 Teams erforderlich')
 
-  // ── Assign host courses ──────────────────────────────────────────────────
-  const courses = ['starter', 'main', 'dessert']
-  const hostCourseMap = { ...hostOverrides }
-
-  const courseCounts = { starter: 0, main: 0, dessert: 0 }
-  for (const id of Object.keys(hostOverrides)) {
-    courseCounts[hostOverrides[id]]++
+  const activeCourses = dessertMode === 'distributed' ? COURSES : ['starter', 'main']
+  const excluded = new Set(exclusions.map(([a, b]) => pairKey(a, b)))
+  const byId = Object.fromEntries(teams.map(t => [t.id, t]))
+  const km = (a, b) => {
+    const d = distMatrix?.[a]?.[b]
+    return Number.isFinite(d) ? d : 0
   }
 
-  const targetSize = Math.floor(n / 3)
-  const unassigned = teams.filter(t => !hostCourseMap[t.id])
+  // tables: { [course]: [[hostId, guestId, …], …] }
+  const evaluate = (tables) => {
+    const met = new Map()
+    const at = {}
+    let excludedHits = 0
+    let duplicates = 0
+    let soft = 0
+    for (const course of activeCourses) {
+      for (const table of tables[course]) {
+        let mixed = false
+        for (let i = 0; i < table.length; i++) {
+          ;(at[table[i]] ||= {})[course] = table[0]
+          if (byId[table[i]].diet !== byId[table[0]].diet) mixed = true
+          for (let j = i + 1; j < table.length; j++) {
+            const key = pairKey(table[i], table[j])
+            if (excluded.has(key)) excludedHits++
+            const seen = met.get(key) || 0
+            if (seen) duplicates++
+            met.set(key, seen + 1)
+          }
+        }
+        if (mixed) soft += COST_DIET
+      }
+    }
+    for (const t of teams) {
+      const { starter, main, dessert } = at[t.id]
+      soft += km(starter, main)
+      if (dessertMode === 'distributed') soft += km(main, dessert)
+      else if (Number.isFinite(dessertDistances?.[main])) soft += dessertDistances[main]
+    }
+    return { excludedHits, duplicates, cost: excludedHits * COST_EXCLUDED + duplicates * COST_DUPLICATE + soft }
+  }
 
-  if (dessertMode === 'shared' && dessertDistances && Object.keys(dessertDistances).length > 0) {
-    // Greedy: teams closest to shared dessert become Hauptspeise hosts (minimises last leg main→dessert).
-    // Next closest become Vorspeise hosts. The rest are Nachspeise-Vorbereiter (don't host).
-    unassigned.sort((a, b) => (dessertDistances[a.id] ?? Infinity) - (dessertDistances[b.id] ?? Infinity))
-    for (const team of unassigned) {
-      let course
-      if (courseCounts.main < targetSize) {
-        course = 'main'
-      } else if (courseCounts.starter < targetSize) {
-        course = 'starter'
+  const ATTEMPTS = 6
+  const STEPS = Math.min(12000, 1500 + n * 250)
+  let best = null
+
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const hostCourseMap = assignHostCourses(teams, hostOverrides, dessertDistances, dessertMode)
+    const tables = {}
+    for (const course of activeCourses) {
+      const hosts = teams.filter(t => hostCourseMap[t.id] === course)
+      if (hosts.length === 0) throw new Error('Jeder Gang braucht mindestens ein kochendes Team')
+      tables[course] = shuffle(hosts).map(t => [t.id])
+      // Gäste reihum verteilen: niemand bleibt übrig, Tische unterscheiden sich um höchstens 1 Team.
+      shuffle(teams.filter(t => hostCourseMap[t.id] !== course))
+        .forEach((t, i) => tables[course][i % hosts.length].push(t.id))
+    }
+    const swappable = activeCourses.filter(c => tables[c].length > 1)
+
+    let current = evaluate(tables)
+    let local = { ...current, tables: structuredClone(tables) }
+    for (let step = 0; step < STEPS && swappable.length > 0; step++) {
+      const list = tables[swappable[Math.floor(Math.random() * swappable.length)]]
+      const a = Math.floor(Math.random() * list.length)
+      const b = (a + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length
+      if (list[a].length < 2 || list[b].length < 2) continue
+      const i = 1 + Math.floor(Math.random() * (list[a].length - 1))
+      const j = 1 + Math.floor(Math.random() * (list[b].length - 1))
+      const swap = () => { [list[a][i], list[b][j]] = [list[b][j], list[a][i]] }
+      swap()
+      const next = evaluate(tables)
+      const temperature = 3 * (1 - step / STEPS) + 0.01
+      if (next.cost <= current.cost || Math.random() < Math.exp((current.cost - next.cost) / temperature)) {
+        current = next
+        if (current.cost < local.cost) local = { ...current, tables: structuredClone(tables) }
       } else {
-        course = 'dessert'
+        swap()
       }
-      hostCourseMap[team.id] = course
-      courseCounts[course]++
     }
-  } else {
-    // Random round-robin (distributed dessert mode or no coords available)
-    unassigned.sort(() => Math.random() - 0.5)
-    let courseIdx = 0
-    for (const team of unassigned) {
-      while (courseCounts[courses[courseIdx]] >= targetSize && courseIdx < courses.length - 1) {
-        courseIdx++
-      }
-      hostCourseMap[team.id] = courses[courseIdx]
-      courseCounts[courses[courseIdx]]++
-      courseIdx = (courseIdx + 1) % 3
-    }
+    if (!best || local.cost < best.cost) best = { ...local, hostCourseMap }
+    if (attempt >= 1 && best.excludedHits === 0 && best.duplicates === 0) break
   }
 
-  // Build a quick lookup: course → [team]
-  const hostGroups = { starter: [], main: [], dessert: [] }
-  for (const team of teams) {
-    hostGroups[hostCourseMap[team.id]].push(team)
-  }
-
-  // ── Build groups with backtracking ───────────────────────────────────────
+  // ── Ergebnis aufbauen ────────────────────────────────────────────────────
   const teamMap = {}
   for (const t of teams) {
-    teamMap[t.id] = { ...t, hostCourse: hostCourseMap[t.id], groups: { starter: null, main: null, dessert: null } }
+    teamMap[t.id] = { ...t, hostCourse: best.hostCourseMap[t.id], groups: { starter: null, main: null, dessert: null } }
   }
-
-  const metWith = {}
-  for (const t of teams) metWith[t.id] = new Set([t.id])
-
   const groups = { starter: [], main: [], dessert: [] }
-  let warning = null
-
-  const coursesToBuild = dessertMode === 'distributed' ? ['starter', 'main', 'dessert'] : ['starter', 'main']
-  for (const course of coursesToBuild) {
-    const hosts = hostGroups[course]
-    // Other teams are guests for this course
-    const guestPool = teams.filter(t => hostCourseMap[t.id] !== course)
-
-    // Track which guests have been assigned in this course
-    const assignedInCourse = new Set()
-
-    for (const host of hosts) {
-      // Sort candidates by distance to host (closest first)
-      const candidates = guestPool
-        .filter(g => !assignedInCourse.has(g.id))
-        .sort((a, b) => {
-          if (!distMatrix) return 0
-          const da = distMatrix[host.id]?.[a.id] ?? Infinity
-          const db = distMatrix[host.id]?.[b.id] ?? Infinity
-          return da - db
-        })
-
-      // Try diet-matched pair first (soft constraint), then fall back to any valid pair
-      const dietPair    = findGuestPairWithDiet(host.id, teamMap[host.id]?.diet, candidates, metWith, Math.floor(maxIter / 2))
-      const guests      = dietPair || findGuestPair(host.id, candidates, metWith, maxIter)
-      const finalGuests = guests || fallbackPick(host.id, candidates)
-
-      if (!guests) {
-        warning = 'Für einige Gruppen konnten keine eindeutigen Gäste-Kombinationen gefunden werden. Manuelle Anpassung empfohlen.'
-      }
-
-      // Mark in course pool
-      for (const g of finalGuests) assignedInCourse.add(g.id)
-
-      // Mark met-with
-      const groupMembers = [host, ...finalGuests]
-      for (const a of groupMembers) {
-        for (const b of groupMembers) {
-          if (a.id !== b.id) metWith[a.id].add(b.id)
-        }
-      }
-
-      const groupObj = { host: teamMap[host.id], guests: finalGuests.map(g => teamMap[g.id]), course }
-      groups[course].push(groupObj)
-
-      for (const member of groupMembers) {
-        teamMap[member.id].groups[course] = groupObj
-      }
+  for (const course of activeCourses) {
+    for (const [hostId, ...guestIds] of best.tables[course]) {
+      const group = { host: teamMap[hostId], guests: guestIds.map(id => teamMap[id]), course }
+      groups[course].push(group)
+      for (const id of [hostId, ...guestIds]) teamMap[id].groups[course] = group
     }
   }
 
-  // Dessert is always at the shared organiser location — no host group is built.
-  // Teams with hostCourse='dessert' are "Nachspeise-Vorbereiter": guests at starter+main tables.
-
-  // Count diet-compatible groups (all members share the same dietary form)
-  let dietCompatible = 0
-  let totalGroups = 0
-  for (const course of coursesToBuild) {
-    for (const group of (groups[course] || [])) {
-      totalGroups++
-      if ([group.host, ...group.guests].every(m => m.diet === group.host.diet)) {
-        dietCompatible++
-      }
-    }
-  }
+  const problems = []
+  if (best.excludedHits > 0) problems.push('Nicht alle ausgeschlossenen Kombinationen ließen sich vermeiden.')
+  if (best.duplicates > 0) problems.push('Einige Teams begegnen sich mehrfach.')
 
   return {
-    teams: Object.values(teamMap),
-    groups,          // { starter: [...], main: [...], dessert: [] }
-    hostCourseMap,
-    warning,
-    dietStats: { compatible: dietCompatible, total: totalGroups },
+    teams: teams.map(t => teamMap[t.id]),
+    groups, // dessert bleibt bei gemeinsamer Nachspeise leer
+    hostCourseMap: best.hostCourseMap,
+    dessertMode,
+    warning: problems.length > 0 ? problems.join(' ') : null,
   }
-}
-
-/**
- * Try to find a diet-matched guest pair (all three share the same dietary form).
- * Returns [guest1, guest2] or null if no such pair found.
- */
-function findGuestPairWithDiet(hostId, hostDiet, candidates, metWith, maxIter) {
-  if (!hostDiet) return null
-  const dietCandidates = candidates.filter(c => c.diet === hostDiet)
-  if (dietCandidates.length < 2) return null
-  return findGuestPair(hostId, dietCandidates, metWith, maxIter)
-}
-
-/**
- * Find a pair of guests for a host using backtracking.
- * Returns [guest1, guest2] or null if no valid pair found.
- * @param {number|string} hostId
- * @param {Array} candidates
- * @param {Object} metWith
- * @param {number} maxIter
- * @returns {Array|null}
- */
-function findGuestPair(hostId, candidates, metWith, maxIter) {
-  let iter = 0
-  for (let i = 0; i < candidates.length; i++) {
-    if (iter++ > maxIter) return null
-    const g1 = candidates[i]
-    if (hasConflict(hostId, g1.id, metWith)) continue
-    for (let j = i + 1; j < candidates.length; j++) {
-      if (iter++ > maxIter) return null
-      const g2 = candidates[j]
-      if (hasConflict(hostId, g2.id, metWith)) continue
-      if (hasConflict(g1.id, g2.id, metWith)) continue
-      return [g1, g2]
-    }
-  }
-  return null
-}
-
-/**
- * Fallback: pick first two different candidates, ignoring conflicts.
- */
-function fallbackPick(hostId, candidates) {
-  const result = []
-  for (const c of candidates) {
-    if (c.id !== hostId && result.length < 2) result.push(c)
-    if (result.length === 2) break
-  }
-  return result
 }
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
 /**
- * Validate a plan for duplicate team encounters.
+ * Validate a plan for duplicate encounters and excluded pairs.
  * @param {{ teams: Array, groups: Object }} plan
- * @returns {{ duplicates: number, pairs: Array<[string, string]> }}
+ * @param {Array<[id, id]>} [exclusions]
+ * @returns {{ duplicates: number, pairs: Array<[string, string]>, excluded: number }}
  */
-export function validatePlan(plan) {
-  const encountered = {} // "idA-idB" → count
-  const courses = ['starter', 'main']   // dessert is shared – no host groups to validate
+export function validatePlan(plan, exclusions = []) {
+  const encountered = {} // "idA|idB" → count
+  // Bei gemeinsamer Nachspeise ist groups.dessert leer.
+  const courses = COURSES
 
   for (const course of courses) {
     for (const group of (plan.groups[course] || [])) {
       const members = [group.host, ...group.guests].map(t => t.id)
       for (let i = 0; i < members.length; i++) {
         for (let j = i + 1; j < members.length; j++) {
-          const key = [members[i], members[j]].sort().join('-')
+          const key = pairKey(members[i], members[j])
           encountered[key] = (encountered[key] || 0) + 1
         }
       }
@@ -332,11 +298,12 @@ export function validatePlan(plan) {
 
   const duplicatePairs = Object.entries(encountered)
     .filter(([, count]) => count > 1)
-    .map(([key]) => key.split('-'))
+    .map(([key]) => key.split('|'))
 
   return {
     duplicates: duplicatePairs.length,
     pairs: duplicatePairs,
+    excluded: exclusions.filter(([a, b]) => encountered[pairKey(a, b)]).length,
   }
 }
 
