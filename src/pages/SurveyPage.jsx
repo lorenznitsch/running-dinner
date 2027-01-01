@@ -75,9 +75,12 @@ const T = {
     errorZip: 'Bitte gib eine gültige Postleitzahl ein.',
     thirdPerson: 'Angaben zur 3. Person',
     errorSave: 'Fehler beim Speichern: ',
+    consentTitle: 'Einwilligung',
+    consent: 'Ich willige ein, dass unsere Angaben, auch zu Ernährung und Allergien, zur Planung dieses Running Dinners gespeichert und genutzt werden. Die anderen Personen in meiner Gruppe sind damit einverstanden.',
+    consentDetails: 'Alle Angaben sehen die Organisierenden und der Betreiber dieser Website. Gruppen, die ihr besucht oder die euch besuchen, können eure Adresse und euer Klingelschild erfahren. Wer für euch kocht, erfährt eure Allergien. Ihr könnt die Einwilligung jederzeit bei den Organisierenden widerrufen.',
+    errorConsent: 'Bitte stimme der Nutzung eurer Angaben zu. Ohne Einwilligung ist keine Anmeldung möglich.',
     submitBtn: '✅ Jetzt verbindlich anmelden',
     submitting: '⏳ Wird gespeichert…',
-    privacyNote: 'Deine Daten werden nur zur Organisation dieses Running Dinners verwendet und nicht an Dritte weitergegeben.',
     privacy: 'Datenschutz',
   },
   en: {
@@ -149,9 +152,12 @@ const T = {
     errorZip: 'Please enter a valid postcode.',
     thirdPerson: 'Details of the 3rd person',
     errorSave: 'Error saving: ',
+    consentTitle: 'Consent',
+    consent: 'I consent to our details, including diet and allergies, being stored and used to plan this Running Dinner. The other people in my group agree to this.',
+    consentDetails: 'The organisers and the operator of this website can see all details. Groups you visit, or who visit you, may learn your address and doorbell name. Whoever cooks for you will learn about your allergies. You can withdraw your consent at any time by contacting the organisers.',
+    errorConsent: 'Please agree to the use of your details. You cannot register without consent.',
     submitBtn: '✅ Register now (binding)',
     submitting: '⏳ Saving…',
-    privacyNote: 'Your data will only be used to organise this Running Dinner and will not be passed on to third parties.',
     privacy: 'Privacy policy',
   },
 }
@@ -253,6 +259,7 @@ export default function SurveyPage() {
     a1street: '', a1housenumber: '', a1zip: '', a1city: 'Berlin', a1doorbell: '',
     a2street: '', a2housenumber: '', a2zip: '', a2city: 'Berlin', a2doorbell: '',
     notes: '',
+    consent: false,
   })
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 
@@ -288,6 +295,10 @@ export default function SurveyPage() {
       setError(t.errorZip)
       return
     }
+    if (!form.consent) {
+      setError(t.errorConsent)
+      return
+    }
     setLoading(true)
     setError('')
 
@@ -298,7 +309,7 @@ export default function SurveyPage() {
       : null
 
     try {
-      const { error: dbError } = await supabase.from('responses').insert({
+      const response = {
         survey_id: surveyId,
         names: form.names.trim(),
         group_size: Number(form.groupSize),
@@ -321,7 +332,15 @@ export default function SurveyPage() {
         doorbell2: form.a2doorbell.trim() || null,
         ...(address2 ? { address2 } : {}),
         notes: form.notes.trim() || null,
-      })
+        consent_at: new Date().toISOString(),
+      }
+      let { error: dbError } = await supabase.from('responses').insert(response)
+      if (dbError?.code === 'PGRST204') {
+        // Spalte consent_at fehlt noch (Migration 005): Anmeldung trotzdem annehmen
+        const withoutConsent = { ...response }
+        delete withoutConsent.consent_at
+        ;({ error: dbError } = await supabase.from('responses').insert(withoutConsent))
+      }
       if (dbError) throw new Error(dbError.message)
       setSubmitted(true)
     } catch (err) {
@@ -586,6 +605,20 @@ export default function SurveyPage() {
                 className={`${inputCls} resize-none`} />
             </Field>
 
+            {/* Einwilligung */}
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
+              <p className="text-sm font-semibold text-gray-700 mb-2">{t.consentTitle} <span className="text-red-400">*</span></p>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={form.consent} onChange={e => set('consent', e.target.checked)}
+                  className="mt-0.5 w-5 h-5 flex-shrink-0" style={{ accentColor: ACCENT }} />
+                <span className="text-sm text-gray-700 leading-relaxed">{t.consent}</span>
+              </label>
+              <p className="text-xs text-gray-500 leading-relaxed mt-3">
+                {t.consentDetails}{' '}
+                <Link to="/datenschutz" target="_blank" className="underline">{t.privacy}</Link>
+              </p>
+            </div>
+
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
             )}
@@ -599,11 +632,6 @@ export default function SurveyPage() {
               {loading ? t.submitting : t.submitBtn}
             </button>
           </form>
-
-          <p className="text-xs text-gray-400 text-center mt-6 leading-relaxed">
-            {t.privacyNote}{' '}
-            <Link to="/datenschutz" className="underline">{t.privacy}</Link>
-          </p>
         </div>
       </div>
     </div>

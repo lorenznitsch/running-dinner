@@ -36,9 +36,9 @@ function unpackPlan(packed, teams) {
   return { ...rest, teams: teams.map(t => byId[t.id]), groups }
 }
 
-export function saveDraft({ step, teams, config, plan, startId }) {
+export function saveDraft({ step, teams, config, plan, startId, surveyId }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), startId, step, teams, config, plan: packPlan(plan) }))
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), startId, surveyId, step, teams, config, plan: packPlan(plan) }))
   } catch { /* Speicher voll oder gesperrt: dann eben ohne Zwischenstand */ }
 }
 

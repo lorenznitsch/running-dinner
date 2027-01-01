@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { clearDraft, loadDraft } from '../lib/draft'
 import { joinNames } from '../utils/algorithm'
 
 const ACCENT = '#1D9E75'
@@ -35,6 +36,60 @@ function exportCsv(responses, eventName) {
   URL.revokeObjectURL(url)
 }
 
+/** Umfrage samt Anmeldungen endgültig löschen, mit Rückfrage */
+function DeleteSurvey({ surveyId, adminToken, count, onDeleted }) {
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleDelete = async () => {
+    setDeleting(true)
+    setError('')
+    const { data, error: dbError } = await supabase
+      .rpc('delete_survey', { sid: surveyId })
+      .setHeader('x-admin-token', adminToken)
+    setDeleting(false)
+    if (dbError || data !== true) {
+      setError('Die Umfrage konnte nicht gelöscht werden. Es wurde nichts entfernt. Bitte versuche es später noch einmal.')
+      return
+    }
+    // Der Plan-Zwischenstand in diesem Browser enthält dieselben Daten
+    if (loadDraft()?.surveyId === surveyId) clearDraft()
+    onDeleted()
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mt-6">
+      <h2 className="font-semibold text-gray-900 text-sm">Umfrage löschen</h2>
+      <p className="text-sm text-gray-500 mt-1 mb-4">
+        Lösche die Umfrage, wenn das Dinner vorbei ist und du die Daten deiner Gäste nicht mehr brauchst.
+      </p>
+      {!confirming ? (
+        <button onClick={() => setConfirming(true)}
+          className="py-2.5 px-4 rounded-xl font-semibold text-sm text-red-700 border border-red-200 hover:bg-red-50 transition-colors">
+          Umfrage und Anmeldungen löschen
+        </button>
+      ) : (
+        <div role="alertdialog" aria-label="Umfrage löschen" className="p-4 bg-red-50 border border-red-200 rounded-xl">
+          <p className="text-sm text-red-900 mb-3">
+            Die Umfrage und {count === 1 ? 'eine Anmeldung' : `alle ${count} Anmeldungen`} werden endgültig gelöscht.
+            Das lässt sich nicht rückgängig machen. Heruntergeladene Dateien und verschickte Nachrichten bleiben bestehen.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => { setConfirming(false); setError('') }} disabled={deleting}
+              className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 border border-gray-200 bg-white disabled:opacity-50">Abbrechen</button>
+            <button onClick={handleDelete} disabled={deleting}
+              className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-red-600 disabled:opacity-50">
+              {deleting ? 'Wird gelöscht…' : 'Endgültig löschen'}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-red-700 mt-3">{error}</p>}
+    </div>
+  )
+}
+
 export default function AdminPage() {
   const { surveyId } = useParams()
   const [searchParams] = useSearchParams()
@@ -46,6 +101,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [accessError, setAccessError] = useState('')
+  const [deleted, setDeleted] = useState(false)
 
   const fetchData = useCallback(async (showRefreshing = false) => {
     if (!adminToken) { setAccessError('Kein Zugriff – Admin-Token fehlt in der URL.'); setLoading(false); return }
@@ -120,7 +176,7 @@ export default function AdminPage() {
     if (survey?.event_date) config.date = survey.event_date
     const time = survey?.time_starter?.match(/(\d{1,2})[:.](\d{2})/)
     if (time) config.timeStarter = `${time[1].padStart(2, '0')}:${time[2]}`
-    navigate('/tool', { state: { teams, config, startId: Date.now() } })
+    navigate('/tool', { state: { teams, config, surveyId, startId: Date.now() } })
   }
 
   // ── Error / Loading ──────────────────────────────────────────────────────────
@@ -131,6 +187,18 @@ export default function AdminPage() {
         <div className="text-center text-gray-400">
           <div className="text-4xl mb-3 animate-pulse">🍽️</div>
           <p>Lade Admin-Ansicht…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (deleted) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <h1 className="text-2xl font-bold text-gray-900 mb-3">Umfrage gelöscht</h1>
+          <p className="text-gray-500 mb-6">Die Umfrage und alle Anmeldungen sind gelöscht. Teilnehmer-Link und Admin-Link funktionieren nicht mehr.</p>
+          <Link to="/" className="text-sm font-semibold" style={{ color: ACCENT }}>← Zur Startseite</Link>
         </div>
       </div>
     )
@@ -324,6 +392,8 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        <DeleteSurvey surveyId={surveyId} adminToken={adminToken} count={responses.length} onDeleted={() => setDeleted(true)} />
       </div>
     </div>
   )

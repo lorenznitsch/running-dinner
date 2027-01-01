@@ -13,7 +13,7 @@ Du hast bereits ein Supabase-Projekt. Die Zugangsdaten sind in `.env.local` eing
 3. Klicke links auf **SQL Editor** → **New Query**
 4. Kopiere den gesamten Inhalt aus `supabase-schema.sql` hinein
 5. Klicke auf **Run** (▶️)
-6. Führe danach die Dateien `supabase-migration-001.sql` bis `supabase-migration-004.sql` nacheinander genauso aus.
+6. Führe danach die Dateien `supabase-migration-001.sql` bis `supabase-migration-005.sql` nacheinander genauso aus.
    Migration 004 schützt die Admin-Tokens und ist Pflicht.
 7. Prüfe, dass die Tabellen `surveys` und `responses` angelegt wurden:
    **Table Editor** → du siehst beide Tabellen
