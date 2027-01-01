@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useState, useEffect, useRef } from 'react'
+import StartButton from '../components/StartButton'
 
 const ACCENT = '#1D9E75'
 
@@ -70,9 +71,9 @@ function GuestExplainer() {
             So läuft ein Running Dinner ab
           </h2>
           <p className="text-gray-500 text-lg max-w-2xl mx-auto leading-relaxed">
-            Du nimmst als Zweiergruppe teil. Das Abendessen ist in drei Gänge aufgeteilt –
+            Du nimmst als Gruppe von 2–3 Personen teil. Das Abendessen ist in drei Gänge aufgeteilt –
             für jeden Gang sitzt du mit einer neuen Tischgruppe zusammen und esst bei jemandem zu Hause.
-            Am Ende kommen alle an einem gemeinsamen Ort zusammen.
+            Oft kommen zur Nachspeise alle an einem gemeinsamen Ort zusammen.
           </p>
         </div>
 
@@ -177,7 +178,7 @@ function StepByStep() {
     {
       icon: '🍽️',
       title: 'Abend genießen',
-      desc: 'Pro Gang besucht ihr eine andere Wohnung mit zwei anderen Gruppen. Am Ende des Abends treffen sich alle zusammen – perfekt, um alle Teilnehmenden kennenzulernen.',
+      desc: 'Pro Gang besucht ihr eine andere Wohnung mit zwei anderen Gruppen. Oft treffen sich zur Nachspeise alle an einem Ort – perfekt, um alle Teilnehmenden kennenzulernen.',
     },
   ]
 
@@ -219,7 +220,7 @@ function GuestFAQ() {
     },
     {
       q: 'Für wie viele Personen muss ich einen Gang vorbereiten?',
-      a: 'Ihr kocht für 6 Personen (3 Zweiergruppen, inklusive euch selbst). Das erfahrt ihr ebenfalls aus eurem persönlichen Dinner-Plan. Plant also großzügig – ein guter Richtwert sind ca. 20–30 % mehr als ihr denkt.',
+      a: 'Meist für etwa 6 Personen, euch selbst eingeschlossen. Die genaue Zahl steht in eurem persönlichen Dinner-Plan. Plant also großzügig – ein guter Richtwert sind ca. 20–30 % mehr als ihr denkt.',
     },
     {
       q: 'Kann ich mir aussuchen, welchen Gang ich vorbereiten möchte?',
@@ -276,13 +277,7 @@ export default function FuerGaestePage() {
           </Link>
           <div className="flex items-center gap-4">
             <Link to="/fuer-gaeste" className="text-sm font-semibold" style={{ color: ACCENT }}>Für Gäste</Link>
-            <Link
-              to="/"
-              className="px-5 py-2 rounded-lg font-semibold text-white text-sm transition-opacity hover:opacity-90"
-              style={{ backgroundColor: ACCENT }}
-            >
-              Jetzt starten
-            </Link>
+            <StartButton />
           </div>
         </div>
       </nav>

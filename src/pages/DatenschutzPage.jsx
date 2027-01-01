@@ -17,7 +17,7 @@ export default function DatenschutzPage() {
 
       <main className="max-w-3xl mx-auto px-4 py-16">
         <h1 className="text-4xl font-bold text-gray-900 mb-2">Datenschutzerklärung</h1>
-        <p className="text-gray-400 text-sm mb-12">Stand: Dezember 2026</p>
+        <p className="text-gray-400 text-sm mb-12">Stand: Januar 2027</p>
 
         <div className="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 
@@ -39,8 +39,10 @@ export default function DatenschutzPage() {
             </p>
             <ul className="mt-3 list-disc pl-5 space-y-2 text-sm">
               <li>
-                <strong>In Ihrem Browser:</strong> Plan, Nachrichten und CSV-Import werden in Ihrem Browser verarbeitet und
-                nach dem Schließen des Tabs gelöscht. Für Adresssuche, Karten und Routen werden dabei Adressen oder
+                <strong>In Ihrem Browser:</strong> Plan, Nachrichten und CSV-Import werden in Ihrem Browser verarbeitet.
+                Der Zwischenstand mit Teamdaten, Einstellungen und Plan wird dort im lokalen Speicher (localStorage) abgelegt,
+                damit er beim Neuladen erhalten bleibt. Im Generator können Sie ihn jederzeit löschen. Liegt das
+                letzte Öffnen mehr als 30 Tage zurück, wird er beim nächsten Öffnen des Generators gelöscht. Für Adresssuche, Karten und Routen werden dabei Adressen oder
                 Koordinaten an externe Dienste übertragen (siehe Abschnitt 6).
               </li>
               <li>
@@ -79,8 +81,8 @@ export default function DatenschutzPage() {
             <h2 className="text-xl font-bold text-gray-900 mb-3">4. Keine Cookies, kein Tracking, keine Analytics</h2>
             <p>
               Diese Website verwendet <strong>keine Cookies</strong>, kein Tracking, keine
-              Analysetools (wie Google Analytics o.&nbsp;Ä.) und keine Remarketing-Pixel. Es werden
-              keine persistenten Sitzungsdaten gespeichert.
+              Analysetools (wie Google Analytics o.&nbsp;Ä.) und keine Remarketing-Pixel. Nur der
+              Generator speichert einen Zwischenstand lokal in Ihrem Browser (siehe Abschnitt 2).
             </p>
           </section>
 

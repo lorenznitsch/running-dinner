@@ -120,7 +120,7 @@ export default function AdminPage() {
     if (survey?.event_date) config.date = survey.event_date
     const time = survey?.time_starter?.match(/(\d{1,2})[:.](\d{2})/)
     if (time) config.timeStarter = `${time[1].padStart(2, '0')}:${time[2]}`
-    navigate('/tool', { state: { teams, config } })
+    navigate('/tool', { state: { teams, config, startId: Date.now() } })
   }
 
   // ── Error / Loading ──────────────────────────────────────────────────────────

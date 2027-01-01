@@ -39,6 +39,16 @@ function CopyLine({ label, value, hint }) {
   )
 }
 
+/** Öffnet das eigene Mailprogramm mit beiden Links; die Adresse trägt man dort selbst ein. */
+function buildMailto({ eventName, participantUrl, adminUrl }) {
+  const subject = `Admin-Link: ${eventName || 'Running Dinner'}`
+  const body = [
+    'Admin-Link (nur für mich, nicht weitergeben):', adminUrl, '',
+    'Teilnehmer-Link für die Gäste:', participantUrl,
+  ].join('\r\n')
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
 const inputCls = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2'
 
 export default function CreateSurveyModal({ onClose }) {
@@ -191,6 +201,13 @@ export default function CreateSurveyModal({ onClose }) {
                 value={result.adminUrl}
                 hint="⚠️ Nicht weitergeben"
               />
+
+              <a
+                href={buildMailto(result)}
+                className="block w-full mb-4 py-2.5 rounded-xl text-sm font-semibold text-center text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors"
+              >
+                ✉️ Admin-Link an mich mailen
+              </a>
 
               <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                 <p className="text-xs text-amber-800 leading-relaxed">

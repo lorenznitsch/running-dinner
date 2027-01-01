@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useState, useEffect, useRef } from 'react'
 import CreateSurveyModal from '../components/CreateSurveyModal'
+import StartButton from '../components/StartButton'
 
 const ACCENT = '#1D9E75'
 const FORMS_URL = 'https://docs.google.com/forms/d/1R967Yds619dSd6Z6TvLm6QWtjUr_81Db3a9W2-rbAdg/copy'
@@ -17,13 +18,7 @@ function Navbar() {
           <Link to="/fuer-gaeste" className="text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors hidden sm:block">
             Für Gäste
           </Link>
-          <Link
-            to="/tool"
-            className="px-5 py-2 rounded-lg font-semibold text-white text-sm transition-opacity hover:opacity-90"
-            style={{ backgroundColor: ACCENT }}
-          >
-            Jetzt starten
-          </Link>
+          <StartButton />
         </div>
       </div>
     </nav>
@@ -58,7 +53,7 @@ function Hero() {
             to="/fuer-gaeste"
             className="px-7 py-3 rounded-xl font-semibold text-gray-700 text-base border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
           >
-            Als Gast teilnehmen →
+            Infos für Gäste →
           </Link>
         </div>
       </div>
