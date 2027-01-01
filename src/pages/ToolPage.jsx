@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { parseCSV, buildMessage } from '../utils/algorithm'
 import { geocodeAddresses, buildDistanceMatrix, assignTeams, validatePlan, calculateTotalDistance, haversineDistance } from '../lib/dinnerAlgorithm'
 import { berlinTime, fetchTransitLeg } from '../lib/transit'
+import { saveDraft, loadDraft, clearDraft } from '../lib/draft'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 import { Document, Packer, Paragraph, TextRun, PageBreak, HeadingLevel } from 'docx'
@@ -246,9 +247,10 @@ function ExclusionPicker({ teams, exclusions, dessertMode, onChange }) {
 }
 
 // ─── Step 2: Config ───────────────────────────────────────────────────────────
-function Step2({ teams, initialConfig, onNext, onBack }) {
+function Step2({ teams, initialConfig, onChange, onNext, onBack }) {
   const [config, setConfig] = useState({ date: '', timeStarter: '18:00', timeMain: '19:30', timeDessert: '21:00', dessertMode: 'shared', dessertAddress: '', dessertDoorbell: '', contacts: '', whatsappLink: '', extraInfo: '', exclusions: [], ...initialConfig })
   const set = (key, val) => setConfig(c => ({ ...c, [key]: val }))
+  useEffect(() => { onChange(config) }, [config, onChange]) // Zwischenstand schon beim Tippen sichern
   const valid = config.date && (config.dessertMode === 'distributed' || config.dessertAddress)
 
   return (
@@ -458,7 +460,7 @@ function Step3({ teams, config, onNext, onBack }) {
               <button onClick={startGeocoding}
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-opacity"
                 style={{ backgroundColor: ACCENT }}>
-                Trotzdem fortfahren →
+                {allOk ? 'Plan jetzt erstellen →' : 'Trotzdem fortfahren →'}
               </button>
             </div>
           </div>
@@ -587,8 +589,12 @@ function Step4MapView({ plan, config }) {
 }
 
 // ─── Step 4: Manual Adjustment ────────────────────────────────────────────────
-function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
+function Step4ManualAdjustment({ plan, config, onChange, onNext, onBack }) {
   const [localPlan,    setLocalPlan]    = useState(plan)
+
+  // Jede Anpassung nach oben melden, damit sie beim Neuladen und Zurückgehen erhalten bleibt
+  useEffect(() => { onChange(localPlan) }, [localPlan, onChange])
+
   const [hostCourseMap, setHostCourseMap] = useState(() => {
     const map = {}
     for (const t of plan.teams) map[t.id] = t.hostCourse
@@ -738,7 +744,7 @@ function Step4ManualAdjustment({ plan, config, onNext, onBack }) {
       {/* ══ TISCHANSICHT ══ */}
       {innerTab === 'tisch' && (
         <div>
-          <div className="grid grid-cols-3 gap-3 mb-4" style={{ minWidth: 0 }}>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-3 mb-4">
 
             {/* Gang 1: Vorspeise */}
             <div>
@@ -1989,7 +1995,7 @@ function Step5({ plan, config, onExtraInfoChange, onBack }) {
       )}
 
       <button onClick={onBack} className="mt-8 w-full py-3 rounded-xl font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors">
-        ← Neu generieren
+        ← Zurück zu „Plan anpassen“
       </button>
     </div>
   )
@@ -1998,14 +2004,41 @@ function Step5({ plan, config, onExtraInfoChange, onBack }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function ToolPage() {
   const location = useLocation()
-  // Accept teams injected via React Router state (from AdminPage)
-  const injectedTeams = location.state?.teams ?? null
+  // Teams aus der Admin-Ansicht (React Router State, bleibt beim Neuladen erhalten)
+  const injected = location.state?.teams ? location.state : null
 
-  const [step, setStep] = useState(injectedTeams ? 2 : 1)
-  const [teams, setTeams] = useState(injectedTeams)
-  const [config, setConfig] = useState(location.state?.config ?? null)
-  const [plan, setPlan] = useState(null)
-  const [finalPlan, setFinalPlan] = useState(null)
+  const [draft] = useState(loadDraft)
+  // Neuer Start aus der Admin-Ansicht, aber es gibt noch einen anderen Zwischenstand: erst fragen
+  const [asking, setAsking] = useState(Boolean(injected && draft && draft.startId !== injected.startId))
+  const [restored, setRestored] = useState(Boolean(draft) && !asking)
+  const initial = restored ? draft : null
+
+  const [startId, setStartId] = useState(initial ? initial.startId : injected?.startId ?? null)
+  const [step, setStep] = useState(initial?.step ?? (injected ? 2 : 1))
+  const [teams, setTeams] = useState(initial?.teams ?? injected?.teams ?? null)
+  const [config, setConfig] = useState(initial?.config ?? injected?.config ?? null)
+  const [plan, setPlan] = useState(initial?.plan ?? null)
+
+  useEffect(() => {
+    if (!asking && teams) saveDraft({ step, teams, config, plan, startId })
+  }, [asking, step, teams, config, plan, startId])
+
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const continueDraft = () => {
+    // Als Zwischenstand dieses Starts merken, damit nach dem Neuladen nicht erneut gefragt wird
+    setStartId(injected.startId)
+    setStep(draft.step); setTeams(draft.teams); setConfig(draft.config); setPlan(draft.plan)
+    setRestored(true); setAsking(false)
+  }
+  const discardDraft = () => {
+    clearDraft()
+    setRestored(false)
+    if (asking) { setAsking(false); return } // die neuen Anmeldungen sind schon geladen
+    setStep(1); setTeams(null); setConfig(null); setPlan(null); setStartId(null)
+    window.history.replaceState({ ...window.history.state, usr: null }, '')
+  }
+  const draftDate = draft && new Date(draft.savedAt).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -2019,14 +2052,44 @@ export default function ToolPage() {
         </div>
       </nav>
       <div className="max-w-3xl mx-auto px-4 py-12">
+        {asking ? (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-8">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Du hast noch einen Plan in Arbeit</h2>
+            <p className="text-gray-500 mb-6">Gespeichert am {draftDate} Uhr, mit {draft.teams.length} Teams. Wenn du neu beginnst, wird er gelöscht.</p>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button onClick={discardDraft} className="flex-1 py-3 px-4 rounded-xl font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors">
+                Mit {injected.teams.length} aktuellen Anmeldungen neu beginnen
+              </button>
+              <button onClick={continueDraft} className="flex-1 py-3 px-4 rounded-xl font-semibold text-white" style={{ backgroundColor: ACCENT }}>
+                Weiterarbeiten
+              </button>
+            </div>
+          </div>
+        ) : (<>
         <StepIndicator current={step} />
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+        {teams && (
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-gray-500">
+            <span>{restored ? `Zwischenstand vom ${draftDate} Uhr wiederhergestellt.` : 'Dein Zwischenstand wird nur in diesem Browser gespeichert und 30 Tage nach dem letzten Öffnen verworfen.'}</span>
+            <button onClick={() => setConfirmDelete(true)} className="font-semibold underline hover:text-gray-900">Löschen und neu beginnen</button>
+          </div>
+        )}
+        {confirmDelete && (
+          <div role="alertdialog" aria-label="Zwischenstand löschen" className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-sm text-amber-900 mb-3">Teams, Einstellungen und Plan werden aus diesem Browser gelöscht. Anmeldungen aus einer Umfrage bleiben in der Admin-Ansicht.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmDelete(false)} className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 border border-gray-200 bg-white">Abbrechen</button>
+              <button onClick={() => { setConfirmDelete(false); discardDraft() }} className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-red-600">Löschen</button>
+            </div>
+          </div>
+        )}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-8">
           {step === 1 && <Step1 onNext={(t) => { setTeams(t); setConfig(c => c && { ...c, exclusions: [] }); setStep(2) }} />}
-          {step === 2 && <Step2 teams={teams} initialConfig={config} onNext={(c) => { setConfig(c); setStep(3) }} onBack={() => setStep(1)} />}
+          {step === 2 && <Step2 teams={teams} initialConfig={config} onChange={setConfig} onNext={(c) => { setConfig(c); setStep(3) }} onBack={() => setStep(1)} />}
           {step === 3 && <Step3 teams={teams} config={config} onNext={(p) => { setPlan(p); setStep(4) }} onBack={() => setStep(2)} />}
-          {step === 4 && plan && <Step4ManualAdjustment plan={plan} config={config} onNext={(p) => { setFinalPlan(p); setStep(5) }} onBack={() => setStep(3)} />}
-          {step === 5 && finalPlan && <Step5 plan={finalPlan} config={config} onExtraInfoChange={extraInfo => setConfig(c => ({ ...c, extraInfo }))} onBack={() => setStep(4)} />}
+          {step === 4 && plan && <Step4ManualAdjustment plan={plan} config={config} onChange={setPlan} onNext={(p) => { setPlan(p); setStep(5) }} onBack={() => setStep(3)} />}
+          {step === 5 && plan && <Step5 plan={plan} config={config} onExtraInfoChange={extraInfo => setConfig(c => ({ ...c, extraInfo }))} onBack={() => setStep(4)} />}
         </div>
+        </>)}
       </div>
     </div>
   )
