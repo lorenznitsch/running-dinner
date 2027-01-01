@@ -1,208 +1,41 @@
 import { Link } from 'react-router-dom'
-import { useState, useEffect, useRef } from 'react'
+import Footer from '../components/Footer'
+import { useState } from 'react'
 import StartButton from '../components/StartButton'
+import CourseTables from '../components/CourseTables'
+import Steps from '../components/Steps'
+import Logo from '../components/Logo'
 
-const ACCENT = '#1D9E75'
-
-const TEAM_COLORS = [
-  '#e74c3c', '#e67e22', '#f1c40f',
-  '#2ecc71', '#1abc9c', '#3498db',
-  '#9b59b6', '#e91e8c', '#607d8b',
-]
-
-const ROUNDS = [
-  {
-    label: '🥗 Vorspeise',
-    subtitle: 'Ihr kocht oder esst – je nach Los',
-    groups: [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-  },
-  {
-    label: '🍝 Hauptspeise',
-    subtitle: 'Neue Tischgruppe, neue Menschen!',
-    groups: [[0, 3, 6], [1, 4, 7], [2, 5, 8]],
-  },
-  {
-    label: '🍰 Nachspeise',
-    subtitle: 'Alle kommen zusammen 🎉',
-    groups: [[0, 1, 2, 3, 4, 5, 6, 7, 8]],
-  },
-]
-
-function TeamCircle({ color, size = 32 }) {
-  return (
-    <div
-      style={{
-        width: size, height: size,
-        borderRadius: '50%',
-        backgroundColor: color,
-        border: '2px solid rgba(255,255,255,0.8)',
-        boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
-        flexShrink: 0,
-        transition: 'all 0.5s ease',
-      }}
-    />
-  )
-}
 
 function GuestExplainer() {
-  const [activeRound, setActiveRound] = useState(0)
-  const [animating, setAnimating] = useState(false)
-  const timerRef = useRef(null)
-
-  useEffect(() => {
-    timerRef.current = setInterval(() => {
-      setAnimating(true)
-      setTimeout(() => {
-        setActiveRound(r => (r + 1) % ROUNDS.length)
-        setAnimating(false)
-      }, 300)
-    }, 2800)
-    return () => clearInterval(timerRef.current)
-  }, [])
-
-  const round = ROUNDS[activeRound]
-  const isFinal = activeRound === 2
-
   return (
-    <section className="py-20 px-4 bg-white">
+    <section className="py-14 md:py-20 px-4 bg-white">
       <div className="max-w-4xl mx-auto">
-        <div className="text-center mb-14">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-            So läuft ein Running Dinner ab
-          </h2>
+        <div className="text-center mb-10">
+          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">So läuft ein Running Dinner ab</h2>
           <p className="text-gray-500 text-lg max-w-2xl mx-auto leading-relaxed">
-            Du nimmst als Gruppe von 2–3 Personen teil. Das Abendessen ist in drei Gänge aufgeteilt –
-            für jeden Gang sitzt du mit einer neuen Tischgruppe zusammen und esst bei jemandem zu Hause.
-            Oft kommen zur Nachspeise alle an einem gemeinsamen Ort zusammen.
+            Ihr seid zu zweit oder zu dritt ein Team. Einen Gang kocht ihr selbst, für die anderen seid ihr eingeladen.
+            Nach jedem Gang mischt sich die Runde neu.
           </p>
         </div>
-
-        <div className="flex justify-center gap-2 mb-10 flex-wrap">
-          {ROUNDS.map((r, i) => (
-            <button
-              key={i}
-              onClick={() => { setActiveRound(i); clearInterval(timerRef.current) }}
-              className="px-4 py-2 rounded-full text-sm font-semibold transition-all"
-              style={
-                activeRound === i
-                  ? { backgroundColor: ACCENT, color: 'white', boxShadow: '0 2px 8px rgba(29,158,117,0.4)' }
-                  : { backgroundColor: '#f3f4f6', color: '#6b7280' }
-              }
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="transition-opacity duration-300" style={{ opacity: animating ? 0 : 1 }}>
-          <p className="text-center text-sm font-semibold mb-6" style={{ color: ACCENT }}>
-            {round.subtitle}
-          </p>
-
-          {isFinal ? (
-            <div className="flex justify-center">
-              <div
-                className="rounded-2xl border-2 p-6 flex flex-col items-center gap-4"
-                style={{ borderColor: ACCENT, backgroundColor: '#f0fdf6', minWidth: 260 }}
-              >
-                <span className="text-sm font-bold text-gray-600 mb-1">Gemeinsamer Ort</span>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {[0,1,2,3,4,5,6,7,8].map(idx => (
-                    <TeamCircle key={idx} color={TEAM_COLORS[idx]} size={36} />
-                  ))}
-                </div>
-                <span className="text-xs text-gray-400 mt-1">Alle 9 Gruppen 🎉</span>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-              {round.groups.map((group, gi) => (
-                <div
-                  key={gi}
-                  className="rounded-2xl border border-gray-200 bg-gray-50 p-5 flex flex-col items-center gap-3"
-                >
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                    Tisch {gi + 1}
-                  </span>
-                  <div className="flex gap-2">
-                    {group.map(idx => (
-                      <TeamCircle key={idx} color={TEAM_COLORS[idx]} size={36} />
-                    ))}
-                  </div>
-                  <span className="text-xs text-gray-400">{group.length} Gruppen · {group.length * 2} Personen</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!isFinal && (
-            <div className="flex justify-center mt-8 gap-3 items-center">
-              {ROUNDS.map((r, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <div
-                    className="w-2.5 h-2.5 rounded-full transition-all"
-                    style={{ backgroundColor: activeRound === i ? ACCENT : '#d1d5db', transform: activeRound === i ? 'scale(1.4)' : 'scale(1)' }}
-                  />
-                  {i < ROUNDS.length - 1 && <div className="w-8 h-px bg-gray-200" />}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-12 flex flex-wrap justify-center gap-4">
-          {TEAM_COLORS.slice(0, 9).map((c, i) => (
-            <div key={i} className="flex items-center gap-1.5 text-xs text-gray-500">
-              <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: c }} />
-              Gruppe {i + 1}
-            </div>
-          ))}
-        </div>
+        <CourseTables />
       </div>
     </section>
   )
 }
 
-function StepByStep() {
-  const steps = [
-    {
-      icon: '📋',
-      title: 'Anmeldung ausfüllen',
-      desc: 'Ihr erhaltet vom Organisator einen Anmeldelink. Dort tragt ihr eure Namen, Adresse, Ernährungsweise und Allergien ein. Die Anmeldung ist verbindlich.',
-    },
-    {
-      icon: '📬',
-      title: 'Persönlichen Plan erhalten',
-      desc: 'Vor dem Event erhaltet ihr euren persönlichen Dinner-Plan per WhatsApp oder E-Mail. Dort steht: wo ihr wann hingeht und was ihr vorbereiten sollt.',
-    },
-    {
-      icon: '🍽️',
-      title: 'Abend genießen',
-      desc: 'Pro Gang besucht ihr eine andere Wohnung mit zwei anderen Gruppen. Oft treffen sich zur Nachspeise alle an einem Ort – perfekt, um alle Teilnehmenden kennenzulernen.',
-    },
-  ]
+const STEPS = [
+  { title: 'Anmeldung ausfüllen', desc: 'Ihr bekommt einen Link und tragt Namen, Adresse, Ernährung und Allergien ein. Die Anmeldung ist verbindlich.' },
+  { title: 'Persönlichen Plan erhalten', desc: 'Vor dem Abend kommt euer Plan per WhatsApp oder E-Mail. Darin steht, wo ihr wann hingeht und was ihr vorbereitet.' },
+  { title: 'Abend genießen', desc: 'Pro Gang esst ihr in einer anderen Wohnung mit zwei anderen Teams.' },
+]
 
+function StepByStep() {
   return (
-    <section className="py-20 px-4" style={{ backgroundColor: '#f8fafb' }}>
+    <section className="py-14 md:py-20 px-4 bg-gray-50">
       <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-14">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Als Gast – Schritt für Schritt</h2>
-        </div>
-        <div className="grid md:grid-cols-3 gap-8">
-          {steps.map((step, i) => (
-            <div key={i} className="text-center p-8 rounded-2xl border border-gray-100 bg-white">
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm mx-auto mb-4"
-                style={{ backgroundColor: ACCENT }}
-              >
-                {i + 1}
-              </div>
-              <div className="text-4xl mb-4">{step.icon}</div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-3">{step.title}</h3>
-              <p className="text-gray-500 leading-relaxed">{step.desc}</p>
-            </div>
-          ))}
-        </div>
+        <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-10 text-center">Schritt für Schritt</h2>
+        <Steps steps={STEPS} />
       </div>
     </section>
   )
@@ -216,7 +49,7 @@ function GuestFAQ() {
     },
     {
       q: 'Werde ich im Vorhinein wissen, wo ich genau hin muss?',
-      a: 'Ja. Ihr erhaltet vor dem Event euren persönlichen Dinner-Plan mit den genauen Adressen für jeden Gang – inklusive Klingelschild und Uhrzeit. So könnt ihr euch entspannt auf den Weg machen.',
+      a: 'Ja. Ihr erhaltet vor dem Abend euren persönlichen Dinner-Plan mit den genauen Adressen für jeden Gang – inklusive Klingelschild und Uhrzeit. So könnt ihr euch entspannt auf den Weg machen.',
     },
     {
       q: 'Für wie viele Personen muss ich einen Gang vorbereiten?',
@@ -224,17 +57,17 @@ function GuestFAQ() {
     },
     {
       q: 'Kann ich mir aussuchen, welchen Gang ich vorbereiten möchte?',
-      a: 'In der Regel nicht – der Gang wird per Los (durch den Algorithmus) zugeteilt. So ist die Verteilung fair und der Abend überraschend. Falls ihr eine starke Präferenz oder Einschränkung habt (z.&nbsp;B. keine Kochgelegenheit für ein Hauptgericht), könnt ihr das im Anmeldeformular unter „Hinweise" angeben. Der Organisator berücksichtigt das nach Möglichkeit.',
+      a: 'In der Regel nicht – der Gang wird zugelost. So ist die Verteilung fair und der Abend überraschend. Könnt ihr einen Gang nicht kochen, zum Beispiel ohne Backofen, wählt ihr ihn in der Anmeldung ab. Das wird nach Möglichkeit berücksichtigt.',
     },
   ]
 
   const [open, setOpen] = useState(null)
 
   return (
-    <section className="py-20 px-4 bg-white">
+    <section className="py-14 md:py-20 px-4 bg-white">
       <div className="max-w-3xl mx-auto">
-        <div className="text-center mb-14">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Häufige Fragen von Gästen</h2>
+        <div className="text-center mb-8">
+          <h2 className="text-3xl md:text-4xl font-display text-gray-900 mb-4">Häufige Fragen von Gästen</h2>
         </div>
         <div className="space-y-3">
           {faqs.map((faq, i) => (
@@ -245,8 +78,8 @@ function GuestFAQ() {
               >
                 <span>{faq.q}</span>
                 <span
-                  className="text-xl transition-transform duration-200 flex-shrink-0 ml-4"
-                  style={{ transform: open === i ? 'rotate(45deg)' : 'rotate(0deg)', color: ACCENT }}
+                  className="text-xl text-accent transition-transform duration-200 flex-shrink-0 ml-4"
+                  style={{ transform: open === i ? 'rotate(45deg)' : 'rotate(0deg)' }}
                 >
                   +
                 </span>
@@ -269,28 +102,22 @@ export default function FuerGaestePage() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navbar */}
-      <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+      <nav className="sticky top-0 z-50 bg-white border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-gray-900">
-            <span style={{ color: ACCENT }}>🍽️</span>
-            <span>Running Dinner</span>
-          </Link>
+          <Logo />
           <div className="flex items-center gap-4">
-            <Link to="/fuer-gaeste" className="text-sm font-semibold" style={{ color: ACCENT }}>Für Gäste</Link>
+            <Link to="/fuer-gaeste" className="hidden sm:block text-sm font-semibold text-accent">Für Gäste</Link>
             <StartButton />
           </div>
         </div>
       </nav>
 
       {/* Hero */}
-      <section className="bg-gradient-to-b from-green-50 to-white py-20 px-4 text-center">
+      <section className="bg-gray-50 py-14 md:py-20 px-4 text-center">
         <div className="max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full mb-6">
-            🍽️ Für Gäste
-          </div>
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 leading-tight mb-6">
+          <h1 className="text-4xl md:text-5xl font-display text-gray-900 leading-tight mb-6">
             Alles, was du als<br />
-            <span style={{ color: ACCENT }}>Gast wissen musst.</span>
+            <span className="text-accent">Gast wissen musst.</span>
           </h1>
           <p className="text-xl text-gray-500 max-w-xl mx-auto leading-relaxed">
             Du wurdest zu einem Running Dinner eingeladen? Hier erfährst du, wie der Abend abläuft und was du erwartest.
@@ -304,36 +131,22 @@ export default function FuerGaestePage() {
         <GuestFAQ />
 
         {/* CTA */}
-        <section className="py-16 px-4 text-center" style={{ backgroundColor: '#f0fdf6' }}>
+        <section className="py-14 px-4 text-center bg-accent-soft">
           <div className="max-w-xl mx-auto">
-            <h2 className="text-2xl font-bold text-gray-900 mb-3">Du organisierst ein Running Dinner?</h2>
-            <p className="text-gray-500 mb-6">Mit dem Running Dinner Generator erstellst du Umfrage, Plan und Nachrichten in wenigen Minuten.</p>
+            <h2 className="text-2xl font-display text-gray-900 mb-3">Du organisierst ein Running Dinner?</h2>
+            <p className="text-gray-500 mb-6">Anmeldung, Plan und Nachrichten für alle Teams stehen in wenigen Minuten.</p>
             <Link
               to="/"
-              className="inline-block px-8 py-3 rounded-xl font-semibold text-white text-base transition-opacity hover:opacity-90 shadow-md"
-              style={{ backgroundColor: ACCENT }}
+              className="btn btn-primary"
             >
-              Zum Generator →
+              Zur Startseite
             </Link>
           </div>
         </section>
       </main>
 
       {/* Footer */}
-      <footer className="bg-gray-900 text-gray-400 py-12 px-4">
-        <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-2 font-bold text-white">
-            <span>🍽️</span>
-            <span>Running Dinner Generator</span>
-          </div>
-          <div className="flex gap-6 text-sm">
-            <Link to="/fuer-gaeste" className="hover:text-white transition-colors">Für Gäste</Link>
-            <Link to="/datenschutz" className="hover:text-white transition-colors">Datenschutz</Link>
-            <a href="https://github.com/lorenznitsch/running-dinner" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub</a>
-            <a href="mailto:lorenz_nitsch@hotmail.de" className="hover:text-white transition-colors">Kontakt</a>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }

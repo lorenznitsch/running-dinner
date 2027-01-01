@@ -1,26 +1,31 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { clearDraft, loadDraft } from '../lib/draft'
-import { joinNames } from '../utils/algorithm'
+import { fetchResponses, fetchSurvey, formatAddress, responsesToTeams, surveyToConfig, rowToDinner, dinnerToRow, updateSurvey } from '../lib/survey'
+import { adminPath, forgetDinner, rememberDinner } from '../lib/myDinners'
+import { COURSE_NAMES, joinNames, parseCourses } from '../utils/algorithm'
+import CopyButton from '../components/CopyButton'
+import DietTag from '../components/DietTag'
+import Dialog from '../components/Dialog'
+import DinnerFields from '../components/DinnerFields'
+import LegalLinks from '../components/LegalLinks'
+import Logo from '../components/Logo'
+import ResponseEditor from '../components/ResponseEditor'
 
-const ACCENT = '#1D9E75'
+const courseList = raw => parseCourses(raw).map(c => COURSE_NAMES[c]).join(', ')
 
 function exportCsv(responses, eventName) {
-  const header = ['Namen', 'Gruppengröße', 'E-Mail', 'E-Mail 2', 'Ernährung', 'Allergien', 'Adresse 1', 'Klingelschild 1', 'Adresse 2', 'Klingelschild 2', 'Telefon 1', 'Telefon 2', 'Hinweise', 'Name Gast 3', 'Handynummer Gast 3', 'E-Mail Gast 3']
+  const header = ['Namen', 'Gruppengröße', 'E-Mail', 'E-Mail 2', 'Ernährung', 'Allergien', 'Adresse 1', 'Klingelschild 1', 'Adresse 2', 'Klingelschild 2', 'Telefon 1', 'Telefon 2', 'Hinweise', 'Name Gast 3', 'Handynummer Gast 3', 'E-Mail Gast 3', 'Kann nicht kochen']
   const rows = responses.map(r => {
-    const addr1 = r.street1
-      ? `${r.street1} ${r.housenumber1 || ''}, ${r.zip1 || ''} ${r.city1 || ''}`.trim()
-      : (r.address || '')
-    const addr2 = r.street2
-      ? `${r.street2} ${r.housenumber2 || ''}, ${r.zip2 || ''} ${r.city2 || ''}`.trim()
-      : ''
+    const addr1 = formatAddress(r, 1) || r.address || ''
+    const addr2 = formatAddress(r, 2)
     return [
       r.names, r.group_size || 2, r.email || '', r.email2 || '', r.diet, r.allergies || '',
       addr1, r.doorbell1 || r.doorbell || '',
       addr2, r.doorbell2 || '',
       r.phone1 || r.phone || '', r.phone2 || '', r.notes || '',
-      r.name3 || '', r.phone3 || '', r.email3 || '',
+      r.name3 || '', r.phone3 || '', r.email3 || '', courseList(r.cannot_cook),
     ]
   })
   const csv = [header, ...rows]
@@ -36,7 +41,7 @@ function exportCsv(responses, eventName) {
   URL.revokeObjectURL(url)
 }
 
-/** Umfrage samt Anmeldungen endgültig löschen, mit Rückfrage */
+/** Dinner samt Anmeldungen endgültig löschen, mit Rückfrage */
 function DeleteSurvey({ surveyId, adminToken, count, onDeleted }) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -50,36 +55,37 @@ function DeleteSurvey({ surveyId, adminToken, count, onDeleted }) {
       .setHeader('x-admin-token', adminToken)
     setDeleting(false)
     if (dbError || data !== true) {
-      setError('Die Umfrage konnte nicht gelöscht werden. Es wurde nichts entfernt. Bitte versuche es später noch einmal.')
+      setError('Das Dinner konnte nicht gelöscht werden. Es wurde nichts entfernt. Bitte versuche es später noch einmal.')
       return
     }
     // Der Plan-Zwischenstand in diesem Browser enthält dieselben Daten
     if (loadDraft()?.surveyId === surveyId) clearDraft()
+    forgetDinner(surveyId)
     onDeleted()
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mt-6">
-      <h2 className="font-semibold text-gray-900 text-sm">Umfrage löschen</h2>
+    <div className="bg-white rounded-2xl border border-gray-100 p-5 mt-6">
+      <h2 className="font-display text-gray-900 text-lg">Dinner löschen</h2>
       <p className="text-sm text-gray-500 mt-1 mb-4">
-        Lösche die Umfrage, wenn das Dinner vorbei ist und du die Daten deiner Gäste nicht mehr brauchst.
+        Lösche das Dinner, wenn der Abend vorbei ist und du die Daten deiner Gäste nicht mehr brauchst.
       </p>
       {!confirming ? (
         <button onClick={() => setConfirming(true)}
-          className="py-2.5 px-4 rounded-xl font-semibold text-sm text-red-700 border border-red-200 hover:bg-red-50 transition-colors">
-          Umfrage und Anmeldungen löschen
+          className="btn btn-sm btn-secondary text-red-700">
+          Dinner und Anmeldungen löschen
         </button>
       ) : (
-        <div role="alertdialog" aria-label="Umfrage löschen" className="p-4 bg-red-50 border border-red-200 rounded-xl">
+        <div role="alertdialog" aria-label="Dinner löschen" className="notice notice-error">
           <p className="text-sm text-red-900 mb-3">
-            Die Umfrage und {count === 1 ? 'eine Anmeldung' : `alle ${count} Anmeldungen`} werden endgültig gelöscht.
+            Das Dinner und {count === 1 ? 'eine Anmeldung' : `alle ${count} Anmeldungen`} werden endgültig gelöscht.
             Das lässt sich nicht rückgängig machen. Heruntergeladene Dateien und verschickte Nachrichten bleiben bestehen.
           </p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => { setConfirming(false); setError('') }} disabled={deleting}
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 border border-gray-200 bg-white disabled:opacity-50">Abbrechen</button>
+              className="btn btn-sm btn-secondary">Abbrechen</button>
             <button onClick={handleDelete} disabled={deleting}
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-red-600 disabled:opacity-50">
+              className="btn btn-sm btn-danger">
               {deleting ? 'Wird gelöscht…' : 'Endgültig löschen'}
             </button>
           </div>
@@ -90,10 +96,92 @@ function DeleteSurvey({ surveyId, adminToken, count, onDeleted }) {
   )
 }
 
+/** Eckdaten ändern */
+function EditDinner({ survey, adminToken, onClose, onSaved }) {
+  const [form, setForm] = useState(() => rowToDinner(survey))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const save = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      await updateSurvey(survey.id, adminToken, dinnerToRow(form))
+      onSaved()
+    } catch (err) {
+      console.error(err)
+      setError('Die Änderungen konnten nicht gespeichert werden. Bitte versuche es später noch einmal.')
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog title="Angaben ändern" onClose={onClose} closeOnBackdrop={false}>
+      <form onSubmit={save}>
+        <DinnerFields form={form} set={(key, val) => setForm(f => ({ ...f, [key]: val }))} />
+        {error && <div role="alert" className="notice notice-error mt-5">{error}</div>}
+        <button type="submit" disabled={busy} className="btn btn-primary w-full mt-6">{busy ? 'Wird gespeichert…' : 'Speichern'}</button>
+      </form>
+    </Dialog>
+  )
+}
+
+/** Öffnet das eigene Mailprogramm mit beiden Links; die Adresse trägt man dort selbst ein. */
+function buildMailto({ name, guestUrl, adminUrl }) {
+  const subject = `Verwaltungslink: ${name}`
+  const body = ['Dein Verwaltungslink (nicht weitergeben):', adminUrl, '', 'Link für die Gäste:', guestUrl].join('\r\n')
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
+function LinkLine({ label, hint, url, children }) {
+  return (
+    <div className="min-w-0">
+      <p className="font-semibold text-gray-900">{label}</p>
+      <p className="text-sm text-gray-500 mb-2">{hint}</p>
+      <input readOnly aria-label={label} value={url} onFocus={e => e.target.select()}
+        className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-gray-700 truncate mb-2" />
+      <div className="flex flex-wrap gap-2"><CopyButton text={url} label="Link kopieren" />{children}</div>
+    </div>
+  )
+}
+
+/** Eine Anmeldung: das Wichtigste auf einen Blick, Kontaktdaten zum Aufklappen */
+function ResponseItem({ r, onEdit }) {
+  const address2 = formatAddress(r, 2) || r.address2
+  const cannot = courseList(r.cannot_cook)
+  const phones = [r.phone1 || r.phone, r.phone2, r.phone3].filter(Boolean)
+  const mails = [r.email, r.email2, r.email3].filter(Boolean)
+  const name = joinNames(r.names, r.group_size === 3 ? r.name3 : '')
+  return (
+    <li className="px-5 sm:px-6 py-4 flex items-start justify-between gap-4">
+      <div className="min-w-0 text-sm text-gray-700 space-y-1 break-words">
+        <p className="flex flex-wrap items-center gap-2 font-semibold text-base text-gray-900">
+          <span className="min-w-0">{name}</span>
+          {r.group_size === 3 && <span className="tag">zu dritt</span>}
+          <DietTag diet={r.diet} />
+        </p>
+        <p>{formatAddress(r, 1) || r.address || 'Keine Adresse'}{(r.doorbell1 || r.doorbell) && `, Klingel: ${r.doorbell1 || r.doorbell}`}</p>
+        {address2 && <p>Zweite Adresse: {address2}{r.doorbell2 && `, Klingel: ${r.doorbell2}`}</p>}
+        {r.allergies && <p><strong>Allergien:</strong> {r.allergies}</p>}
+        {cannot && <p><strong>Kann nicht kochen:</strong> {cannot}</p>}
+        {r.notes && <p><strong>Hinweis:</strong> {r.notes}</p>}
+        <details>
+          <summary className="text-gray-500 underline py-1">Kontakt</summary>
+          <div className="space-y-1 pt-1">
+            {phones.map(phone => <p key={phone}><a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="underline text-accent">{phone}</a></p>)}
+            {mails.map(mail => <p key={mail}><a href={`mailto:${mail}`} className="underline text-accent">{mail}</a></p>)}
+            <p className="text-gray-500">Angemeldet am {new Date(r.submitted_at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</p>
+          </div>
+        </details>
+      </div>
+      <button onClick={onEdit} aria-label={`Anmeldung von ${name} bearbeiten`} className="btn btn-sm btn-secondary flex-shrink-0">Bearbeiten</button>
+    </li>
+  )
+}
+
 export default function AdminPage() {
   const { surveyId } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const justCreated = Boolean(useLocation().state?.created)
   const adminToken = searchParams.get('token')
 
   const [survey, setSurvey] = useState(null)
@@ -102,21 +190,15 @@ export default function AdminPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [accessError, setAccessError] = useState('')
   const [deleted, setDeleted] = useState(false)
+  const [editing, setEditing] = useState(null) // Anmeldung
+  const [editDinner, setEditDinner] = useState(false)
+  const [toggleError, setToggleError] = useState('')
 
-  const fetchData = useCallback(async (showRefreshing = false) => {
-    if (!adminToken) { setAccessError('Kein Zugriff – Admin-Token fehlt in der URL.'); setLoading(false); return }
-    if (showRefreshing) setRefreshing(true)
-
+  const fetchData = useCallback(async () => {
     try {
-      // Fetch survey meta
-      const { data: surveyData, error: surveyError } = await supabase
-        .from('surveys')
-        .select('id, event_name, event_date, time_starter, created_at')
-        .eq('id', surveyId)
-        .maybeSingle()
-
-      if (surveyError || !surveyData) { setAccessError('Umfrage nicht gefunden.'); return }
-      setSurvey(surveyData)
+      if (!adminToken) { setAccessError('Der Link ist unvollständig. Öffne den ganzen Verwaltungslink.'); return }
+      const surveyData = await fetchSurvey(surveyId, adminToken)
+      if (!surveyData) { setAccessError('Dieses Dinner gibt es nicht oder es wurde gelöscht.'); forgetDinner(surveyId); return }
 
       // Token prüfen: Ein falscher Token liefert sonst nur eine leere Liste.
       // Fehlt die Funktion in der Datenbank (Migration 004), geht es ohne Prüfung weiter.
@@ -124,25 +206,14 @@ export default function AdminPage() {
         .rpc('is_survey_admin', { sid: surveyId })
         .setHeader('x-admin-token', adminToken)
       if (!checkError && isAdmin === false) {
-        setAccessError('Der Admin-Link ist ungültig. Prüfe, ob du ihn vollständig kopiert hast.')
+        setAccessError('Der Verwaltungslink ist ungültig. Prüfe, ob du ihn vollständig kopiert hast.')
         return
       }
-
-      // Fetch responses using admin token header
-      const { data: resData, error: resError } = await supabase
-        .from('responses')
-        .select('*')
-        .eq('survey_id', surveyId)
-        .order('submitted_at', { ascending: false })
-        .setHeader('x-admin-token', adminToken)
-
-      if (resError) {
-        setAccessError('Die Anmeldungen konnten nicht geladen werden. Bitte versuche es später noch einmal.')
-        return
-      }
-      setResponses(resData || [])
+      setResponses(await fetchResponses(surveyId, adminToken))
+      setSurvey(surveyData)
+      rememberDinner({ id: surveyId, token: adminToken, name: surveyData.event_name, date: surveyData.event_date })
     } catch {
-      setAccessError('Unbekannter Fehler beim Laden.')
+      setAccessError('Die Anmeldungen konnten nicht geladen werden. Bitte versuche es später noch einmal.')
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -151,32 +222,22 @@ export default function AdminPage() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  const handleCreatePlan = () => {
-    // Convert responses to team format expected by ToolPage
-    const teams = responses.map((r, i) => ({
-      id: i + 1,
-      names: joinNames(r.names, r.group_size === 3 ? r.name3 : ''),
-      groupSize: r.group_size || 2,
-      phone3: r.phone3 || '',
-      email3: r.email3 || '',
-      email: r.email || '',
-      email2: r.email2 || '',
-      diet: r.diet || 'omnivor',
-      allergies: r.allergies || '',
-      address: r.address || '',
-      address2: r.address2 || '',
-      notes: r.notes || '',
-      doorbell: r.doorbell || '',
-      phone: r.phone || '',
-      phone1: r.phone1 || r.phone || '',
-      phone2: r.phone2 || '',
-    }))
-    // Datum und Uhrzeit aus der Umfrage übernehmen
-    const config = {}
-    if (survey?.event_date) config.date = survey.event_date
-    const time = survey?.time_starter?.match(/(\d{1,2})[:.](\d{2})/)
-    if (time) config.timeStarter = `${time[1].padStart(2, '0')}:${time[2]}`
-    navigate('/tool', { state: { teams, config, surveyId, startId: Date.now() } })
+  // Gibt es schon einen Plan zu diesem Dinner, geht es dort weiter. Neue Anmeldungen erkennt der Planer selbst.
+  const draft = loadDraft()
+  const hasPlan = draft?.surveyId === surveyId
+  const openPlanner = () => navigate('/tool', {
+    state: hasPlan ? null : { teams: responsesToTeams(responses), config: surveyToConfig(survey), surveyId, adminToken, startId: Date.now() },
+  })
+
+  const toggleClosed = async () => {
+    setToggleError('')
+    try {
+      await updateSurvey(surveyId, adminToken, { closed: !survey.closed })
+      await fetchData()
+    } catch (err) {
+      console.error(err)
+      setToggleError('Das hat nicht geklappt. Bitte versuche es später noch einmal.')
+    }
   }
 
   // ── Error / Loading ──────────────────────────────────────────────────────────
@@ -185,8 +246,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center text-gray-400">
-          <div className="text-4xl mb-3 animate-pulse">🍽️</div>
-          <p>Lade Admin-Ansicht…</p>
+          <p>Lade dein Dinner…</p>
         </div>
       </div>
     )
@@ -196,9 +256,9 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">Umfrage gelöscht</h1>
-          <p className="text-gray-500 mb-6">Die Umfrage und alle Anmeldungen sind gelöscht. Teilnehmer-Link und Admin-Link funktionieren nicht mehr.</p>
-          <Link to="/" className="text-sm font-semibold" style={{ color: ACCENT }}>← Zur Startseite</Link>
+          <h1 className="text-2xl font-display text-gray-900 mb-3">Dinner gelöscht</h1>
+          <p className="text-gray-500 mb-6">Das Dinner und alle Anmeldungen sind gelöscht. Beide Links funktionieren nicht mehr.</p>
+          <Link to="/" className="text-sm font-semibold text-accent">← Zur Startseite</Link>
         </div>
       </div>
     )
@@ -208,193 +268,84 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <div className="text-5xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">Kein Zugriff</h1>
+          <h1 className="text-2xl font-display text-gray-900 mb-3">Kein Zugriff</h1>
           <p className="text-gray-500 mb-6">{accessError}</p>
-          <Link to="/" className="text-sm font-semibold" style={{ color: ACCENT }}>← Zur Startseite</Link>
+          <Link to="/" className="text-sm font-semibold text-accent">← Zur Startseite</Link>
         </div>
       </div>
     )
   }
 
-  // ── Admin View ───────────────────────────────────────────────────────────────
+  // ── Verwaltung ───────────────────────────────────────────────────────────────
 
-  const dietColors = {
-    vegan: 'bg-green-100 text-green-700',
-    vegetarisch: 'bg-lime-100 text-lime-700',
-    omnivor: 'bg-gray-100 text-gray-500',
-  }
+  const guestUrl = `${window.location.origin}/survey/${surveyId}`
+  const adminUrl = `${window.location.origin}${adminPath(surveyId, adminToken)}`
+  const name = survey.event_name || 'Running Dinner'
+  const dinner = rowToDinner(survey)
+  const date = survey.event_date && new Date(`${survey.event_date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const missing = 3 - responses.length
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Nav */}
-      <nav className="bg-white border-b border-gray-100 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-gray-900">
-            <span style={{ color: ACCENT }}>🍽️</span>
-            <span>Running Dinner</span>
-          </Link>
-          <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full font-mono">{surveyId}</span>
-        </div>
+      <nav className="bg-white border-b border-gray-100">
+        <div className="max-w-3xl mx-auto px-4 py-4"><Logo /></div>
       </nav>
 
-      <div className="max-w-5xl mx-auto px-4 py-10">
-
-        {/* Header */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                {survey?.event_name || 'Running Dinner'} – Admin
-              </h1>
-              <p className="text-gray-400 text-sm mt-1">
-                Umfrage-ID: <code className="bg-gray-100 px-1 rounded">{surveyId}</code>
-                {survey?.created_at && ` · Erstellt am ${new Date(survey.created_at).toLocaleDateString('de-DE')}`}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div
-                className="text-center px-5 py-3 rounded-xl text-white font-bold text-2xl leading-none"
-                style={{ backgroundColor: ACCENT }}
-              >
-                {responses.length}
-                <div className="text-xs font-normal opacity-80 mt-0.5">Anmeldungen</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex flex-col sm:flex-row gap-3 mt-6 pt-5 border-t border-gray-100">
-            <button
-              onClick={() => fetchData(true)}
-              disabled={refreshing}
-              className="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm border border-gray-200 hover:bg-gray-50 transition-colors disabled:opacity-50"
-            >
-              {refreshing ? '🔄 Aktualisiere…' : '🔄 Aktualisieren'}
-            </button>
-            <button
-              onClick={() => exportCsv(responses, survey?.event_name)}
-              disabled={responses.length === 0}
-              className="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm border border-gray-200 hover:bg-gray-50 transition-colors disabled:opacity-40"
-            >
-              📥 Als CSV exportieren
-            </button>
-            <button
-              onClick={handleCreatePlan}
-              disabled={responses.length < 3}
-              className="flex-1 py-2.5 px-4 rounded-xl font-bold text-white text-sm transition-opacity disabled:opacity-40"
-              style={{ backgroundColor: ACCENT }}
-              title={responses.length < 3 ? 'Mindestens 3 Anmeldungen benötigt' : ''}
-            >
-              🎲 Dinner-Plan erstellen →
-            </button>
-          </div>
-          {responses.length < 3 && responses.length > 0 && (
-            <p className="text-xs text-gray-400 mt-2 text-center">
-              Mindestens 3 Anmeldungen für den Plan-Generator benötigt ({3 - responses.length} fehlen noch)
-            </p>
-          )}
-        </div>
-
-        {/* Share links */}
-        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 mb-6">
-          <p className="text-sm font-semibold text-blue-900 mb-3">🔗 Teilnehmer-Link teilen</p>
-          <div className="flex gap-2">
-            <input
-              readOnly
-              value={`${window.location.origin}/survey/${surveyId}`}
-              className="flex-1 text-xs bg-white border border-blue-200 rounded-lg px-3 py-2.5 text-gray-700 font-mono"
-            />
-            <button
-              onClick={() => navigator.clipboard.writeText(`${window.location.origin}/survey/${surveyId}`)}
-              className="px-3 py-2 rounded-lg text-xs font-semibold border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 transition-colors flex-shrink-0"
-            >
-              📋 Kopieren
-            </button>
-          </div>
-        </div>
-
-        {/* Responses table */}
-        {responses.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
-            <div className="text-4xl mb-3">📭</div>
-            <p className="text-gray-500 font-medium">Noch keine Anmeldungen</p>
-            <p className="text-gray-400 text-sm mt-1">Teile den Teilnehmer-Link mit deinen Gästen.</p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900 text-sm">Alle Anmeldungen</h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-gray-400 uppercase tracking-wide border-b border-gray-100 bg-gray-50">
-                    <th className="px-4 py-3 font-semibold">#</th>
-                    <th className="px-4 py-3 font-semibold">Namen</th>
-                    <th className="px-4 py-3 font-semibold">E-Mail</th>
-                    <th className="px-4 py-3 font-semibold">Ernährung</th>
-                    <th className="px-4 py-3 font-semibold">Allergien</th>
-                    <th className="px-4 py-3 font-semibold">Adresse(n)</th>
-                    <th className="px-4 py-3 font-semibold">Klingel</th>
-                    <th className="px-4 py-3 font-semibold">Telefon</th>
-                    <th className="px-4 py-3 font-semibold">Hinweis</th>
-                    <th className="px-4 py-3 font-semibold">Eingegangen</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {responses.map((r, i) => {
-                    // Compose address display
-                    const addr1 = r.street1
-                      ? `${r.street1} ${r.housenumber1 || ''}, ${r.zip1 || ''} ${r.city1 || ''}`.trim()
-                      : (r.address || '–')
-                    const addr2 = r.street2
-                      ? `${r.street2} ${r.housenumber2 || ''}, ${r.zip2 || ''} ${r.city2 || ''}`.trim()
-                      : null
-                    const phones = [r.phone1 || r.phone, r.phone2, r.phone3].filter(Boolean).join(' / ')
-                    const doorbells = [r.doorbell1 || r.doorbell, r.doorbell2].filter(Boolean).join(' / ')
-
-                    return (
-                      <tr key={r.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3 text-gray-400 text-xs">{i + 1}</td>
-                        <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{joinNames(r.names, r.group_size === 3 ? r.name3 : '')}</td>
-                        <td className="px-4 py-3 text-blue-600 text-xs whitespace-nowrap">
-                          {r.email
-                            ? <><a href={`mailto:${r.email}`} className="underline hover:text-blue-800">{r.email}</a>
-                               {r.email2 && <><br/><a href={`mailto:${r.email2}`} className="underline hover:text-blue-800 text-gray-400">{r.email2}</a></>}</>
-                            : <span className="text-gray-300">–</span>}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${dietColors[r.diet] || dietColors.omnivor}`}>
-                            {r.diet || 'omnivor'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-orange-600 text-xs">{r.allergies || <span className="text-gray-300">–</span>}</td>
-                        <td className="px-4 py-3 text-gray-600 text-xs">
-                          <span>{addr1}</span>
-                          {addr2 && <span className="block text-gray-400 mt-0.5">({addr2})</span>}
-                        </td>
-                        <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                          {doorbells || <span className="text-gray-300">–</span>}
-                        </td>
-                        <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                          {phones || <span className="text-gray-300">–</span>}
-                        </td>
-                        <td className="px-4 py-3 text-gray-400 text-xs max-w-32 truncate">{r.notes || <span className="text-gray-300">–</span>}</td>
-                        <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
-                          {new Date(r.submitted_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+      <main className="max-w-3xl mx-auto px-4 py-8 sm:py-10 space-y-6">
+        {justCreated && (
+          <div className="notice" role="status">
+            <p className="font-semibold text-accent text-base mb-1">Dein Dinner ist angelegt.</p>
+            <p>Schicke jetzt den Link für Gäste herum. Sichere dir auch den Verwaltungslink: Nur damit kommst du von anderen Geräten wieder hierher.</p>
           </div>
         )}
 
+        <section className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
+          <h1 className="text-3xl font-display text-gray-900 break-words">{name}</h1>
+          <p className="text-gray-600 mt-2">{[date, `${dinner.timeStarter}, ${dinner.timeMain} und ${dinner.timeDessert} Uhr`].filter(Boolean).join(' · ')}</p>
+          <button onClick={() => setEditDinner(true)} className="text-sm font-semibold text-gray-500 hover:text-gray-900 underline min-h-10">Angaben ändern</button>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 grid sm:grid-cols-2 gap-6">
+          <LinkLine label="Link für Gäste" hint="Zum Weiterschicken. Hier melden sich die Teams an." url={guestUrl} />
+          <LinkLine label="Dein Verwaltungslink" hint="Nur für dich, bitte nicht weitergeben." url={adminUrl}>
+            <a href={buildMailto({ name, guestUrl, adminUrl })} className="btn btn-sm btn-secondary">An mich mailen</a>
+          </LinkLine>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-gray-100">
+          <div className="px-5 sm:px-6 py-5 border-b border-gray-100">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-display text-gray-900">{responses.length === 1 ? '1 Anmeldung' : `${responses.length} Anmeldungen`}</h2>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => { setRefreshing(true); fetchData() }} disabled={refreshing} className="btn btn-sm btn-secondary">{refreshing ? 'Aktualisiere…' : 'Aktualisieren'}</button>
+                <button onClick={() => exportCsv(responses, survey.event_name)} disabled={responses.length === 0} className="btn btn-sm btn-secondary">Als CSV</button>
+              </div>
+            </div>
+            <p className="text-sm text-gray-600 mt-2">
+              {survey.is_open ? 'Die Anmeldung ist offen.' : survey.closed ? 'Die Anmeldung ist geschlossen.' : 'Der Termin ist vorbei, die Anmeldung ist geschlossen.'}{' '}
+              {(survey.is_open || survey.closed) && (
+                <button onClick={toggleClosed} className="font-semibold underline hover:text-gray-900 min-h-10">{survey.closed ? 'Wieder öffnen' : 'Anmeldung schließen'}</button>
+              )}
+            </p>
+            {toggleError && <p role="alert" className="text-sm text-red-700">{toggleError}</p>}
+          </div>
+          {responses.length === 0
+            ? <p className="text-gray-500 text-center px-5 py-10">Noch niemand angemeldet. Schicke deinen Gästen den Link oben.</p>
+            : <ul className="divide-y divide-gray-100">{responses.map(r => <ResponseItem key={r.id} r={r} onEdit={() => setEditing(r)} />)}</ul>}
+          <div className="px-5 sm:px-6 py-5 border-t border-gray-100">
+            <button onClick={openPlanner} disabled={missing > 0 && !hasPlan} className="btn btn-primary w-full">{hasPlan ? 'Weiter am Plan arbeiten →' : 'Plan erstellen →'}</button>
+            {missing > 0 && !hasPlan && (
+              <p className="text-sm text-gray-500 mt-2 text-center">Ab 3 Teams möglich, {missing === 1 ? 'eins fehlt' : `${missing} fehlen`} noch. Am besten klappt es ab 9 Teams.</p>
+            )}
+          </div>
+        </section>
+
         <DeleteSurvey surveyId={surveyId} adminToken={adminToken} count={responses.length} onDeleted={() => setDeleted(true)} />
-      </div>
+      </main>
+      <LegalLinks className="pb-8 px-4" />
+
+      {editing && <ResponseEditor response={editing} adminToken={adminToken} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); fetchData() }} />}
+      {editDinner && <EditDinner survey={survey} adminToken={adminToken} onClose={() => setEditDinner(false)} onSaved={() => { setEditDinner(false); fetchData() }} />}
     </div>
   )
 }

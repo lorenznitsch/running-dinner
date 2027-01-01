@@ -13,8 +13,8 @@ Du hast bereits ein Supabase-Projekt. Die Zugangsdaten sind in `.env.local` eing
 3. Klicke links auf **SQL Editor** → **New Query**
 4. Kopiere den gesamten Inhalt aus `supabase-schema.sql` hinein
 5. Klicke auf **Run** (▶️)
-6. Führe danach die Dateien `supabase-migration-001.sql` bis `supabase-migration-005.sql` nacheinander genauso aus.
-   Migration 004 schützt die Admin-Tokens und ist Pflicht.
+6. Führe danach die Dateien `supabase-migration-001.sql` bis `supabase-migration-006.sql` nacheinander genauso aus.
+   Migration 004 schützt die Verwaltungslinks und ist Pflicht.
 7. Prüfe, dass die Tabellen `surveys` und `responses` angelegt wurden:
    **Table Editor** → du siehst beide Tabellen
 
@@ -33,6 +33,11 @@ Damit das deployete Projekt auf Supabase zugreifen kann:
 |------|------|
 | `VITE_SUPABASE_URL` | `https://ynhyjwenzfkghuvmznfc.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | `sb_publishable_DX87MftPAbZqD0QwQcPdFg_-Q6g0JPc` |
+| `VITE_IMPRESSUM_STRASSE` | deine Straße und Hausnummer |
+| `VITE_IMPRESSUM_ORT` | deine PLZ und dein Ort |
+| `VITE_IMPRESSUM_TELEFON` | deine Telefonnummer (optional) |
+
+   Die Impressum-Angaben erscheinen auf `/impressum`. Trage sie nur hier ein, nicht im Code, denn das Repository ist öffentlich.
 
 5. Klicke **Save**
 6. Gehe zu **Deployments** → klicke auf das neueste Deployment → **Redeploy**
@@ -72,22 +77,19 @@ Die App läuft dann auf http://localhost:5173
 
 ## 6. Flows testen
 
-### Umfrage erstellen (Organisator)
-1. Öffne die Landing Page `/`
-2. Klicke **„Neue Umfrage erstellen"**
-3. Gib einen Event-Namen ein → **Umfrage erstellen**
-4. Kopiere den **Teilnehmer-Link** und den **Admin-Link**
+### Dinner anlegen (Organisator)
+1. Öffne die Startseite `/` und klicke **„Dinner anlegen“**
+2. Trage das Datum ein → du landest auf der Verwaltungsseite `/admin/[surveyId]?token=[adminToken]`
+3. Kopiere dort den **Link für Gäste** und sichere dir den **Verwaltungslink**
 
-### Anmelden (Teilnehmer)
-1. Öffne den Teilnehmer-Link `/survey/[surveyId]`
-2. Fülle das Formular aus → **Jetzt anmelden**
-3. Bestätigung erscheint
+### Anmelden (Gäste)
+1. Öffne den Link für Gäste `/survey/[surveyId]`
+2. Fülle das Formular aus → **Verbindlich anmelden**
+3. Die Bestätigung mit Zusammenfassung erscheint
 
-### Plan generieren (Organisator)
-1. Öffne den Admin-Link `/admin/[surveyId]?token=[adminToken]`
-2. Alle Anmeldungen werden angezeigt
-3. Klicke **„Dinner-Plan erstellen"** → du landest direkt im Generator mit den Daten
-4. Konfiguriere Datum, Uhrzeiten, Nachspeise-Ort → Plan erstellen
+### Plan erstellen (Organisator)
+1. Klicke auf der Verwaltungsseite **„Plan erstellen“** (ab 3 Anmeldungen)
+2. Prüfe die Angaben → Plan anpassen → Nachrichten verschicken
 
 ---
 
