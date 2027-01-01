@@ -194,11 +194,9 @@ export default function AdminPage() {
   const [editDinner, setEditDinner] = useState(false)
   const [toggleError, setToggleError] = useState('')
 
-  const fetchData = useCallback(async (showRefreshing = false) => {
-    if (!adminToken) { setAccessError('Der Link ist unvollständig. Öffne den ganzen Verwaltungslink.'); setLoading(false); return }
-    if (showRefreshing) setRefreshing(true)
-
+  const fetchData = useCallback(async () => {
     try {
+      if (!adminToken) { setAccessError('Der Link ist unvollständig. Öffne den ganzen Verwaltungslink.'); return }
       const surveyData = await fetchSurvey(surveyId, adminToken)
       if (!surveyData) { setAccessError('Dieses Dinner gibt es nicht oder es wurde gelöscht.'); forgetDinner(surveyId); return }
 
@@ -319,7 +317,7 @@ export default function AdminPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-display text-gray-900">{responses.length === 1 ? '1 Anmeldung' : `${responses.length} Anmeldungen`}</h2>
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => fetchData(true)} disabled={refreshing} className="btn btn-sm btn-secondary">{refreshing ? 'Aktualisiere…' : 'Aktualisieren'}</button>
+                <button onClick={() => { setRefreshing(true); fetchData() }} disabled={refreshing} className="btn btn-sm btn-secondary">{refreshing ? 'Aktualisiere…' : 'Aktualisieren'}</button>
                 <button onClick={() => exportCsv(responses, survey.event_name)} disabled={responses.length === 0} className="btn btn-sm btn-secondary">Als CSV</button>
               </div>
             </div>

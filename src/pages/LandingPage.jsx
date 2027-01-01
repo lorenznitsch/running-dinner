@@ -36,10 +36,8 @@ function MyDinners() {
           <li key={d.id} className="py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-gray-900 break-words">{d.name || 'Running Dinner'}</p>
-              <p className="text-sm text-gray-500">
-                {d.date && `${new Date(`${d.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })} · `}
-                <button onClick={() => setDinners(forgetDinner(d.id))} className="underline hover:text-gray-900">Aus der Liste nehmen</button>
-              </p>
+              {d.date && <p className="text-sm text-gray-600">{new Date(`${d.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
+              <button onClick={() => setDinners(forgetDinner(d.id))} className="text-sm text-gray-500 underline hover:text-gray-900 min-h-8">Aus der Liste nehmen</button>
             </div>
             <Link to={adminPath(d.id, d.token)} className="btn btn-sm btn-primary flex-shrink-0">Öffnen</Link>
           </li>

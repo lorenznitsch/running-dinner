@@ -30,24 +30,23 @@ async function geocodeSingle(address) {
  * @param {Array<{id: number|string, address: string}>} teams
  * @param {string} dessertAddress
  * @param {(done: number, total: number) => void} [onProgress]
+ * @param {Object} [known]  bereits bekannte Orte: { [address]: {lat, lng} }
  * @returns {Promise<{ teamCoords: Object, dessertCoord: {lat:number,lng:number}|null }>}
  *   teamCoords: { [teamId]: {lat, lng} | null }
  */
-export async function geocodeAddresses(teams, dessertAddress, onProgress) {
-  const total = teams.length + 1 // teams + dessert
-  let done = 0
-  const teamCoords = {}
-
-  for (const team of teams) {
-    teamCoords[team.id] = await geocodeSingle(team.address)
-    done++
-    onProgress?.(done, total)
-    await new Promise(r => setTimeout(r, 1100))
+export async function geocodeAddresses(teams, dessertAddress, onProgress, known = {}) {
+  const clean = address => (address || '').trim()
+  const addresses = [...new Set([...teams.map(t => clean(t.address)), clean(dessertAddress)])].filter(Boolean)
+  const open = addresses.filter(a => !known[a])
+  const coords = { ...known }
+  for (const [i, address] of open.entries()) {
+    onProgress?.(i, open.length)
+    if (i > 0) await new Promise(r => setTimeout(r, 1100))
+    coords[address] = await geocodeSingle(address)
   }
 
-  const dessertCoord = await geocodeSingle(dessertAddress) // leer bei verteilter Nachspeise → null
-  done++
-  onProgress?.(done, total)
+  const teamCoords = Object.fromEntries(teams.map(t => [t.id, coords[clean(t.address)] || null]))
+  const dessertCoord = coords[clean(dessertAddress)] || null // leer bei verteilter Nachspeise → null
 
   return { teamCoords, dessertCoord }
 }

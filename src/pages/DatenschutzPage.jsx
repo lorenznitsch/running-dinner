@@ -39,12 +39,15 @@ export default function DatenschutzPage() {
               <li>
                 <strong>In Ihrem Browser:</strong> Plan, Nachrichten und CSV-Import werden in Ihrem Browser verarbeitet.
                 Der Zwischenstand mit Teamdaten, Einstellungen und Plan wird dort im lokalen Speicher (localStorage) abgelegt,
-                damit er beim Neuladen erhalten bleibt. Im Generator können Sie ihn jederzeit löschen. Liegt das
-                letzte Öffnen mehr als 30 Tage zurück, wird er beim nächsten Öffnen des Generators gelöscht. Für Adresssuche, Karten und Routen werden dabei Adressen oder
+                damit er beim Neuladen erhalten bleibt. Mit „Plan löschen“ können Sie ihn jederzeit entfernen. Liegt das
+                letzte Öffnen mehr als 30 Tage zurück, wird er beim nächsten Öffnen der Planungsseite gelöscht.
+                Wenn Sie ein Dinner anlegen oder verwalten, merkt sich der Browser dort außerdem Name, Datum und Verwaltungslink,
+                bis Sie den Eintrag auf der Startseite aus der Liste nehmen. Angefangene Anmeldungen bleiben nur bis zum
+                Absenden oder bis zum Schließen des Tabs im Browser (sessionStorage). Für Adresssuche, Karten und Routen werden dabei Adressen oder
                 Koordinaten an externe Dienste übertragen (siehe Abschnitt 6).
               </li>
               <li>
-                <strong>Serverseitig (Supabase):</strong> Wenn Sie die Umfrage-Funktion nutzen, werden Anmeldedaten
+                <strong>Serverseitig (Supabase):</strong> Wenn Sie ein Dinner anlegen, werden dessen Eckdaten (Name, Datum, Uhrzeiten, Kontakt für Fragen, Ort der Nachspeise) gespeichert. Den Kontakt für Fragen sieht jeder, der den Link zur Anmeldung hat. Melden sich Teams an, werden deren Anmeldedaten
                 von Teilnehmern (Namen, Adressen, E-Mail-Adressen, Telefonnummern, Ernährungsangaben) in einer
                 Datenbank bei Supabase gespeichert (siehe Abschnitt 5).
               </li>
@@ -79,8 +82,8 @@ export default function DatenschutzPage() {
             <h2 className="text-xl font-display text-gray-900 mb-3">4. Keine Cookies, kein Tracking, keine Analytics</h2>
             <p>
               Diese Website verwendet <strong>keine Cookies</strong>, kein Tracking, keine
-              Analysetools (wie Google Analytics o.&nbsp;Ä.) und keine Remarketing-Pixel. Nur der
-              Generator speichert einen Zwischenstand lokal in Ihrem Browser (siehe Abschnitt 2).
+              Analysetools (wie Google Analytics o.&nbsp;Ä.) und keine Remarketing-Pixel. Nur
+              der Zwischenstand, die Liste Ihrer Dinner und angefangene Anmeldungen liegen lokal in Ihrem Browser (siehe Abschnitt 2).
             </p>
           </section>
 
@@ -92,16 +95,17 @@ export default function DatenschutzPage() {
             </p>
             <ul className="mt-3 list-disc pl-5 space-y-1 text-sm">
               <li>Namen der Teilnehmer</li>
-              <li>E-Mail-Adresse(n) (bis zu drei pro Gruppe)</li>
+              <li>E-Mail-Adresse(n) (bis zu drei pro Team)</li>
               <li>Telefonnummer(n)</li>
               <li>Wohnadresse (Straße, Hausnummer, PLZ, Ort, Klingelschild)</li>
               <li>Ernährungsweise und Allergien</li>
+              <li>Gänge, die Sie nicht kochen können</li>
               <li>Freitext-Hinweise</li>
             </ul>
             <p className="mt-3">
-              Zugriff auf alle Angaben haben der Organisator des jeweiligen Events (Inhaber des Admin-Links) und der
+              Zugriff auf alle Angaben haben der Organisator des jeweiligen Events (Inhaber des Verwaltungslinks) und der
               Betreiber dieser Website. Für den Ablauf des Abends gibt der Organisator Adresse und Klingelschild an die
-              Gruppen weiter, die dort essen, und Allergien an die Gruppen, die kochen. Die Daten werden ausschließlich
+              Teams weiter, die dort essen, und Allergien an die Teams, die kochen. Die Daten werden ausschließlich
               zur Planung und Durchführung des Running Dinners verwendet.
             </p>
             <p className="mt-2">
@@ -118,7 +122,7 @@ export default function DatenschutzPage() {
               Mail-App des Organisators (mailto-Link) – es werden keine E-Mails über Drittanbieter-Server versendet.
             </p>
             <p className="mt-2">
-              <strong>Löschung:</strong> Der Organisator kann die Umfrage mit allen Anmeldungen in der Admin-Ansicht selbst löschen.
+              <strong>Löschung:</strong> Der Organisator kann einzelne Anmeldungen ändern oder entfernen und das Dinner mit allen Anmeldungen auf der Verwaltungsseite löschen.
               Bis dahin bleiben die Daten gespeichert. Sie können jederzeit die Löschung Ihrer Daten beim Organisator oder unter{' '}
               <a href="mailto:lorenz_nitsch@hotmail.de" className="underline text-accent">lorenz_nitsch@hotmail.de</a> beantragen.
             </p>
@@ -128,10 +132,10 @@ export default function DatenschutzPage() {
             <h2 className="text-xl font-display text-gray-900 mb-3">6. Externe Dienste für Adressen, Karten und Routen</h2>
             <p>Beim Erstellen und Ansehen eines Dinner-Plans sendet Ihr Browser Daten direkt an diese Dienste. Dabei wird auch Ihre IP-Adresse übertragen:</p>
             <ul className="mt-3 list-disc pl-5 space-y-2 text-sm">
-              <li><strong>Nominatim</strong> (nominatim.openstreetmap.org, OpenStreetMap Foundation): Beim Klick auf „Dinner-Plan erstellen“ werden die Adressen aller Teams und des Nachspeise-Orts übertragen, um ihre Koordinaten zu ermitteln.</li>
+              <li><strong>Nominatim</strong> (nominatim.openstreetmap.org, OpenStreetMap Foundation): Beim Erstellen oder Aktualisieren des Plans werden die Adressen aller Teams und des Nachspeise-Orts übertragen, um ihre Koordinaten zu ermitteln.</li>
               <li><strong>OpenStreetMap-Karten</strong> (tile.openstreetmap.org): Beim Anzeigen einer Karte wird der sichtbare Kartenausschnitt abgerufen.</li>
-              <li><strong>OSRM</strong> (router.project-osrm.org): Beim Öffnen der Routen werden die Koordinaten der Stationen jedes Teams übertragen.</li>
-              <li><strong>BVG-Auskunft</strong> (v6.bvg.transport.rest, ein unabhängig betriebener Zugang zur Fahrplanauskunft): Nur wenn Sie bei den Routen „Öffis“ auswählen, werden Koordinaten der Stationen sowie Datum und Uhrzeit übertragen.</li>
+              <li><strong>OSRM</strong> (router.project-osrm.org): Beim Öffnen von „Wege der Teams“ werden die Koordinaten der Stationen jedes Teams übertragen.</li>
+              <li><strong>BVG-Auskunft</strong> (v6.bvg.transport.rest, ein unabhängig betriebener Zugang zur Fahrplanauskunft): Nur wenn Sie dort „Öffis“ auswählen, werden Koordinaten der Stationen sowie Datum und Uhrzeit übertragen.</li>
             </ul>
             <p className="mt-3">
               Namen, Telefonnummern und E-Mail-Adressen werden an diese Dienste nicht übertragen. Informationen zu
