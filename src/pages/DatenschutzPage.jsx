@@ -101,14 +101,18 @@ export default function DatenschutzPage() {
               <li>Freitext-Hinweise</li>
             </ul>
             <p className="mt-3">
-              Die Daten werden nur dem Organisator des jeweiligen Events (Inhaber des Admin-Links) zugänglich gemacht
-              und ausschließlich zur Planung und Durchführung des Running Dinners verwendet.
+              Zugriff auf alle Angaben haben der Organisator des jeweiligen Events (Inhaber des Admin-Links) und der
+              Betreiber dieser Website. Für den Ablauf des Abends gibt der Organisator Adresse und Klingelschild an die
+              Gruppen weiter, die dort essen, und Allergien an die Gruppen, die kochen. Die Daten werden ausschließlich
+              zur Planung und Durchführung des Running Dinners verwendet.
             </p>
             <p className="mt-2">
               Supabase betreibt seine Datenbankserver innerhalb der EU (Frankfurt, AWS eu-central-1).
               Weitere Informationen finden Sie in der{' '}
               <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>Datenschutzrichtlinie von Supabase</a>.
-              Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO (Einwilligung durch Ausfüllen des Formulars).
+              Rechtsgrundlage ist Ihre Einwilligung, die Sie im Formular ausdrücklich erteilen
+              (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO, für Angaben zu Allergien Art.&nbsp;9 Abs.&nbsp;2 lit.&nbsp;a DSGVO).
+              Der Zeitpunkt der Einwilligung wird gespeichert. Sie können sie jederzeit mit Wirkung für die Zukunft widerrufen.
             </p>
             <p className="mt-2">
               <strong>E-Mail-Adressen:</strong> Die gespeicherten E-Mail-Adressen können vom Organisator genutzt werden,
@@ -116,7 +120,8 @@ export default function DatenschutzPage() {
               Mail-App des Organisators (mailto-Link) – es werden keine E-Mails über Drittanbieter-Server versendet.
             </p>
             <p className="mt-2">
-              Sie können jederzeit die Löschung Ihrer Daten beim Organisator oder unter{' '}
+              <strong>Löschung:</strong> Der Organisator kann die Umfrage mit allen Anmeldungen in der Admin-Ansicht selbst löschen.
+              Bis dahin bleiben die Daten gespeichert. Sie können jederzeit die Löschung Ihrer Daten beim Organisator oder unter{' '}
               <a href="mailto:lorenz_nitsch@hotmail.de" className="underline" style={{ color: ACCENT }}>lorenz_nitsch@hotmail.de</a> beantragen.
             </p>
           </section>

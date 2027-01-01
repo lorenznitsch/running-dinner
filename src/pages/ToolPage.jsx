@@ -2014,20 +2014,21 @@ export default function ToolPage() {
   const initial = restored ? draft : null
 
   const [startId, setStartId] = useState(initial ? initial.startId : injected?.startId ?? null)
+  const [surveyId, setSurveyId] = useState(initial ? initial.surveyId : injected?.surveyId)
   const [step, setStep] = useState(initial?.step ?? (injected ? 2 : 1))
   const [teams, setTeams] = useState(initial?.teams ?? injected?.teams ?? null)
   const [config, setConfig] = useState(initial?.config ?? injected?.config ?? null)
   const [plan, setPlan] = useState(initial?.plan ?? null)
 
   useEffect(() => {
-    if (!asking && teams) saveDraft({ step, teams, config, plan, startId })
-  }, [asking, step, teams, config, plan, startId])
+    if (!asking && teams) saveDraft({ step, teams, config, plan, startId, surveyId })
+  }, [asking, step, teams, config, plan, startId, surveyId])
 
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const continueDraft = () => {
     // Als Zwischenstand dieses Starts merken, damit nach dem Neuladen nicht erneut gefragt wird
-    setStartId(injected.startId)
+    setStartId(injected.startId); setSurveyId(draft.surveyId)
     setStep(draft.step); setTeams(draft.teams); setConfig(draft.config); setPlan(draft.plan)
     setRestored(true); setAsking(false)
   }
@@ -2035,7 +2036,7 @@ export default function ToolPage() {
     clearDraft()
     setRestored(false)
     if (asking) { setAsking(false); return } // die neuen Anmeldungen sind schon geladen
-    setStep(1); setTeams(null); setConfig(null); setPlan(null); setStartId(null)
+    setStep(1); setTeams(null); setConfig(null); setPlan(null); setStartId(null); setSurveyId(null)
     window.history.replaceState({ ...window.history.state, usr: null }, '')
   }
   const draftDate = draft && new Date(draft.savedAt).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
